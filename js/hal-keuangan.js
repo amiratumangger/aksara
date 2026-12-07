@@ -45,6 +45,7 @@ var Kuitansi = {
       '</tbody></table><p><i>Terbilang: ' + esc(terbilang(x.total)) + '</i></p>' + (x.catatan ? '<p>Catatan: ' + esc(x.catatan) + '</p>' : '') +
       (s.catatan_kuitansi ? '<p style="font-size:9pt">' + esc(s.catatan_kuitansi) + '</p>' : '') +
       '<div class="ttd"><div class="ttd-blok"><div>Penyetor,</div><div class="ttd-ruang"></div><div class="ttd-nama">' + esc(x.nama) + '</div></div>' +
+      (x.qr && window.KuitansiPDF && window.qrcode ? '<div class="kw-qr">' + KuitansiPDF.svgQR(KuitansiPDF.urlCek(x), 92) + '<small>Pindai untuk cek keaslian</small></div>' : '') +
       '<div class="ttd-blok"><div>' + esc(s.kota || '') + ', ' + esc(Fmt.tgl(x.tanggal)) + '</div><div>Bendahara,</div><div class="ttd-ruang"></div><div class="ttd-nama">' + esc(s.bendahara_nama || x.kasir_nama || '') + '</div>' + (s.bendahara_nip ? '<div>NIP. ' + esc(s.bendahara_nip) + '</div>' : '') + '</div></div></div>';
   },
   cetak: function (x) {

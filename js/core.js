@@ -4,7 +4,7 @@
    ========================================================================== */
 var CFG = window.CONFIG || {};
 var DEMO = !CFG.GAS_API_URL;
-var VERSI_FE = '2.1.0';
+var VERSI_FE = '2.2.0';
 
 /* ---------- Utilitas ---------- */
 function $(s, el) { return (el || document).querySelector(s); }
@@ -630,7 +630,9 @@ var Shell = {
 /* ---------- Boot aplikasi ---------- */
 function mulaiAKSARA() {
   if (!$('#toasts')) { var t = document.createElement('div'); t.id = 'toasts'; document.body.appendChild(t); }
-  window.addEventListener('hashchange', function () { if (Sesi.boot) Router.tampilkan(); });
+  window.addEventListener('hashchange', function () { var kw = CekKuitansi.kode(); if (kw) return CekKuitansi.tampil(kw); if (Sesi.boot) Router.tampilkan(); });
+  var kwAwal = window.CekKuitansi && CekKuitansi.kode();
+  if (kwAwal) { CekKuitansi.tampil(kwAwal); return; }                  // halaman publik cek keaslian kuitansi (tanpa login)
   window.addEventListener('pagehide', function () { if (Sesi.uid) Data.simpanSesiSekarang(); });   // F5 tepat setelah membuka menu tetap instan
   var punyaSesi = Sesi.muat(), bootLama = punyaSesi ? Sesi.bootTersimpan() : null;
   if (punyaSesi && bootLama) {                       // F5: 0 menunggu

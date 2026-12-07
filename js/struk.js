@@ -303,7 +303,7 @@ var Struk = (function () {
   var KUNCI_PERANGKAT = 'aksara_struk_perangkat';
   function prefPerangkat() { try { return JSON.parse(localStorage.getItem(KUNCI_PERANGKAT) || '{}') || {}; } catch (e) { return {}; } }
   function simpanPref(o) { try { localStorage.setItem(KUNCI_PERANGKAT, JSON.stringify(o)); } catch (e) { } }
-  function setelan(server) { return Object.assign({ kertas: '58', metode: 'dialog', rangkap: 1, logo: true, potong: true }, server || {}, prefPerangkat()); }
+  function setelan(server) { var o = Object.assign({ kertas: '58', metode: 'pdf', rangkap: 1, logo: true, potong: true }, server || {}, prefPerangkat()); if (o.metode === 'a5') o.metode = 'pdf'; return o; }
 
   return { KOLOM: KOLOM, render: render, html: html, css: CSS_KERTAS, escpos: escpos, kirimBluetooth: kirimBluetooth, kirimRawBT: kirimRawBT, cetakBrowser: cetakBrowser,
     teksWA: teksWA, png: png, setelan: setelan, prefPerangkat: prefPerangkat, simpanPref: simpanPref, siapQR: siapQR, modul128: modul128, isi: isi, C128: C128 };
@@ -334,30 +334,31 @@ var StrukUI = {
       var bangun = function () { return Struk.render(model, data, { kertas: o.kertas, logo: o.logo, logoUrl: s.logo }); };
       var opsiPilih = function (nama, daftar, nilai) { return '<div class="seg-pil" data-opsi="' + nama + '">' + daftar.map(function (d) { return '<button type="button" data-v="' + d[0] + '" class="' + (String(nilai) === String(d[0]) ? 'aktif' : '') + '">' + d[1] + '</button>'; }).join('') + '</div>'; };
       var gambarUlang = function (el) {
-        var a5 = o.metode === 'a5', p = $('#pratinjau-struk', el);
+        var a5 = o.metode === 'pdf', p = $('#pratinjau-struk', el);
         p.className = a5 ? 'pratinjau-kuitansi' : 'pratinjau-struk';
+        $('[data-pdf]', el).hidden = !a5; $('[data-png]', el).hidden = a5;
         p.innerHTML = a5 ? Kuitansi.html(x, s) : Struk.html(bangun(), { kertas: o.kertas, logoUrl: s.logo });
         $('#ket-metode', el).innerHTML = {
           dialog: 'Membuka dialog cetak peramban. Pilih printer kasir dan ukuran kertas ' + o.kertas + ' mm (margin: none).',
           bluetooth: 'Cetak langsung ke printer thermal Bluetooth (Chrome/Edge di Android atau laptop). Pertama kali, pilih printer dari daftar.',
           rawbt: 'Kirim ke aplikasi RawBT di Android (untuk printer Bluetooth klasik). Pasang RawBT dari Play Store.',
-          a5: 'Kuitansi lengkap ukuran A5/A4 dengan kop dan tanda tangan, seperti versi sebelumnya.'
+          pdf: 'Kuitansi resmi A5 (PDF) dengan kop, tanda tangan bendahara, dan QR cek keaslian. Bisa dicetak atau diunduh.'
         }[o.metode];
         $('[data-opsi=kertas]', el).hidden = a5; $('#baris-rangkap', el).hidden = a5;
       };
       return UI.modal({
         judul: 'Kuitansi ' + x.no_kuitansi, lebar: 'lebar',
         isi: '<div class="struk-dialog"><div class="struk-kiri"><div id="pratinjau-struk"></div></div><div class="struk-kanan">' +
-          '<label class="label-kecil">Cara cetak</label>' + opsiPilih('metode', [['dialog', 'Printer kasir'], ['bluetooth', 'Bluetooth'], ['rawbt', 'RawBT'], ['a5', 'Kertas A5']], o.metode) +
+          '<label class="label-kecil">Cara cetak</label>' + opsiPilih('metode', [['pdf', 'Kuitansi PDF'], ['dialog', 'Printer kasir'], ['bluetooth', 'Bluetooth'], ['rawbt', 'RawBT']], o.metode) +
           '<p class="redup kecil" id="ket-metode"></p>' +
           '<label class="label-kecil">Lebar kertas</label>' + opsiPilih('kertas', [['58', '58 mm'], ['80', '80 mm']], o.kertas) +
           '<div id="baris-rangkap"><label class="label-kecil">Rangkap</label>' + opsiPilih('rangkap', [[1, '1'], [2, '2'], [3, '3']], o.rangkap) +
           '<label class="cek-baris"><input type="checkbox" id="st-logo"' + (o.logo ? ' checked' : '') + '> Cetak logo sekolah</label></div>' +
-          '<div class="struk-aksi-lain"><button class="btn sekunder kecil" data-png>' + ikon('download') + 'Unduh PNG</button><button class="btn sekunder kecil" data-wa>' + ikon('bell') + 'Kirim WA</button></div>' +
+          '<div class="struk-aksi-lain"><button class="btn sekunder kecil" data-pdf>' + ikon('download') + 'Unduh PDF</button><button class="btn sekunder kecil" data-png>' + ikon('download') + 'Unduh PNG</button><button class="btn sekunder kecil" data-wa>' + ikon('bell') + 'Kirim WA</button></div>' +
           (x.wa ? '<div class="catatan-peran">' + ikon('bell') + '<span>Notifikasi WhatsApp ke orang tua masuk antrean dan dikirim otomatis.</span></div>' : '') +
           '<p class="redup kecil">Pilihan ini diingat di perangkat ini.</p></div></div>',
         saatBuka: function (el) {
-          if (/\[QR\]/.test(model)) Struk.siapQR().then(function () { gambarUlang(el); });
+          Struk.siapQR().then(function () { gambarUlang(el); });      // QR cek keaslian di kuitansi
           gambarUlang(el);
           el.addEventListener('click', function (e) {
             var b = e.target.closest('[data-opsi] [data-v]');
@@ -366,6 +367,8 @@ var StrukUI = {
               $$('button', b.parentNode).forEach(function (t) { t.classList.toggle('aktif', t === b); });
               Struk.simpanPref({ kertas: o.kertas, metode: o.metode, rangkap: o.rangkap, logo: o.logo }); gambarUlang(el); return;
             }
+            var bp = e.target.closest('[data-pdf]');
+            if (bp) { bp.classList.add('memuat'); KuitansiPDF.unduh(x, s).then(function () { bp.classList.remove('memuat'); }, function (er) { bp.classList.remove('memuat'); UI.galat(er); }); return; }
             if (e.target.closest('[data-png]')) {
               var a = document.createElement('a'); a.href = Struk.png(bangun(), o); a.download = 'Kuitansi ' + x.no_kuitansi.replace(/\//g, '-') + '.png'; document.body.appendChild(a); a.click(); a.remove(); return;
             }
@@ -380,7 +383,12 @@ var StrukUI = {
     }, UI.galat);
   },
   cetak: function (x, s, model, o) {
-    if (o.metode === 'a5') { Cetak.buka('Kuitansi ' + x.no_kuitansi, Kuitansi.html(x, s)); return Promise.resolve(); }
+    if (o.metode === 'pdf' || o.metode === 'a5') {
+      return KuitansiPDF.cetak(x, s).catch(function (er) {                 // tanpa internet: cetak versi HTML
+        UI.toast((er && er.message ? er.message : 'PDF gagal dibuat.') + ' Beralih ke cetak biasa.', 'galat');
+        Cetak.buka('Kuitansi ' + x.no_kuitansi, Kuitansi.html(x, s));
+      });
+    }
     var baris = Struk.render(model, StrukUI.dataKuitansi(x, s), { kertas: o.kertas, logo: o.logo, logoUrl: s.logo }), opsi = { kertas: o.kertas, logoUrl: s.logo, rangkap: o.rangkap, potong: o.potong };
     if (o.metode === 'dialog') return Struk.cetakBrowser(baris, opsi);
     return Struk.escpos(baris, opsi).then(function (byte) { return o.metode === 'rawbt' ? Struk.kirimRawBT(byte) : Struk.kirimBluetooth(byte); })
@@ -402,7 +410,7 @@ var StrukUI = {
         isi: '<div class="struk-dialog editor"><div class="struk-kanan"><label class="label-kecil">Model (versi ' + (cfg.templates.KUITANSI.versi || 'bawaan') + ')</label>' +
           '<textarea id="st-model" class="model-struk" spellcheck="false">' + esc(cfg.templates.KUITANSI.isi) + '</textarea>' + bantuan +
           '<div class="form-grid"><label class="fld setengah"><span>Kertas bawaan</span><select id="pr-kertas"><option value="58"' + (pr.kertas === '58' ? ' selected' : '') + '>58 mm (32 kolom)</option><option value="80"' + (pr.kertas === '80' ? ' selected' : '') + '>80 mm (48 kolom)</option></select></label>' +
-          '<label class="fld setengah"><span>Cara cetak bawaan</span><select id="pr-metode">' + [['dialog', 'Printer kasir (dialog)'], ['bluetooth', 'Bluetooth'], ['rawbt', 'RawBT'], ['a5', 'Kertas A5']].map(function (m) { return '<option value="' + m[0] + '"' + (pr.metode === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select></label>' +
+          '<label class="fld setengah"><span>Cara cetak bawaan</span><select id="pr-metode">' + [['pdf', 'Kuitansi PDF A5 (QR)'], ['dialog', 'Struk printer kasir (dialog)'], ['bluetooth', 'Struk Bluetooth'], ['rawbt', 'Struk RawBT']].map(function (m) { return '<option value="' + m[0] + '"' + (pr.metode === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select></label>' +
           '<label class="fld setengah"><span>Rangkap</span><select id="pr-rangkap">' + [1, 2, 3].map(function (n) { return '<option' + (Number(pr.rangkap) === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label>' +
           '<label class="fld setengah cek-baris"><input type="checkbox" id="pr-potong"' + (pr.potong ? ' checked' : '') + '> Potong kertas otomatis</label></div>' +
           (riwayat.length ? '<label class="label-kecil">Riwayat versi</label><div class="riwayat-struk">' + riwayat.map(function (r) { return '<div><span>Versi ' + r.versi + ' · ' + esc(r.diubah) + ' · ' + esc(r.oleh) + '</span><button class="tautan" data-pulih="' + r.id + '">Pulihkan</button></div>'; }).join('') + '</div>' : '') +

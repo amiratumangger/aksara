@@ -67,6 +67,7 @@ var Demo = (function () {
     now: function () { return new Date(); },
     uuid: uuid, b64: b64, unb64: unb64,
     hmac: function (s) { return b64Bytes(hmacBytes(secret(), s), true); },
+    hmacQR: function (s) { var k = LS.get(KSEC + '_qr'); if (!k) { k = uuid() + uuid(); LS.set(KSEC + '_qr', k); } return b64Bytes(hmacBytes(k, s), true); },
     hashPass: function (pass, salt) { var h = String(pass); for (var i = 0; i < 300; i++) h = b64Bytes(hmacBytes(salt, h + salt)); return h; },
     lock: function (fn) { var cad = JSON.stringify(muat()); try { var r = fn(); simpan(); return r; } catch (e) { db = JSON.parse(cad); throw e; } },
     revAt: function (uid) { return Number(muat().rev[uid] || 0); },

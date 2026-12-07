@@ -122,8 +122,39 @@ CC.A['spp.siswa'] = { roles: ['bendahara'], fn: function (ctx, p) {
 } };
 CC.trxPublik = function (x) {
   return { id: x.id, no_kuitansi: x.no_kuitansi, tanggal: x.tanggal, siswa_id: x.siswa_id, nama: x.nama, rombel: x.rombel, items: CC.json(x.items_json, []) || [], total: Number(x.total || 0),
-    diterima: Number(x.diterima || 0), kembalian: Number(x.kembalian || 0), metode: x.metode, catatan: x.catatan, kasir_nama: x.kasir_nama, batal: String(x.batal) === '1', batal_alasan: x.batal_alasan || '' };
+    diterima: Number(x.diterima || 0), kembalian: Number(x.kembalian || 0), metode: x.metode, catatan: x.catatan, kasir_nama: x.kasir_nama, batal: String(x.batal) === '1', batal_alasan: x.batal_alasan || '',
+    qr: CC.kodeQR(x.no_kuitansi) };
 };
+
+/* ---------- Kuitansi ber-QR (skill gas-tagihan-pembayaran) ----------
+   Nomor urut tahunan KW-2026-000001. Kode QR = nomor + '.' + HMAC-SHA256(nomor, QR_SECRET) dipotong
+   12 karakter. QR_SECRET hanya di Script Properties; halaman publik #kwitansi=<kode> memeriksa keaslian. */
+CC.kodeQR = function (no) {
+  no = String(no || ''); if (!no) return '';
+  var h = CC.env.hmacQR ? CC.env.hmacQR('KW|' + no) : CC.env.hmac('KW|' + no);
+  return no + '.' + String(h).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 12);
+};
+CC.nomorKuitansi = function (tgl) {
+  var th = String(tgl).slice(0, 4), awal = 'KW-' + th + '-', maks = 0;
+  CC.env.db.all('TRANSAKSI').forEach(function (x) { var n = String(x.no_kuitansi || ''); if (n.indexOf(awal) === 0) maks = Math.max(maks, Number(n.slice(awal.length)) || 0); });
+  return awal + ('00000' + (maks + 1)).slice(-6);
+};
+CC.samarNama = function (nama) {
+  return String(nama || '').trim().split(/\s+/).filter(Boolean).map(function (w) { return w.charAt(0).toUpperCase() + (w.length > 1 ? '***' : ''); }).join(' ');
+};
+CC.A['kwitansi.verify'] = { publik: true, fn: function (ctx, p) {
+  var kode = CC.str(p.kode).trim().slice(0, 80), i = kode.lastIndexOf('.');
+  var sekolah = CC.sekolah();
+  var dasar = { sekolah: sekolah.nama || '', logo: sekolah.logo || '' };
+  if (i < 1) return Object.assign(dasar, { valid: false, alasan: 'Kode pada QR tidak lengkap.' });
+  var no = kode.slice(0, i), harus = CC.kodeQR(no).slice(i + 1);
+  if (!CC.samaAman(harus, kode.slice(i + 1))) return Object.assign(dasar, { valid: false, no: no, alasan: 'Tanda tangan QR tidak cocok. Kuitansi ini kemungkinan palsu atau sudah diubah.' });
+  var x = CC.env.db.all('TRANSAKSI').filter(function (t) { return t.no_kuitansi === no; })[0];
+  if (!x) return Object.assign(dasar, { valid: false, no: no, alasan: 'Nomor kuitansi tidak terdaftar di AKSARA.' });
+  var items = CC.json(x.items_json, []) || [];
+  return Object.assign(dasar, { valid: true, batal: String(x.batal) === '1', no: no, tanggal: x.tanggal, nama: CC.samarNama(x.nama), rombel: x.rombel || '',
+    total: Number(x.total || 0), metode: x.metode, rincian: items.map(function (it) { return it.label || it.nama; }) });
+} };
 
 /* ========================================================================
    LOKET: BAYAR & BATAL
@@ -149,9 +180,7 @@ CC.A['spp.bayar'] = { roles: ['bendahara'], tulis: true, fn: function (ctx, p) {
   var metode = ['Tunai', 'Transfer', 'QRIS'].indexOf(p.metode) >= 0 ? p.metode : 'Tunai';
   var diterima = metode === 'Tunai' ? Math.round(Number(p.diterima) || 0) : total;
   if (diterima < total) throw CC.galat('VALIDATION', 'Uang diterima kurang dari total ' + CC.rupiah(total) + '.', { diterima: 'Kurang' });
-  var tgl = CC.tanggal(), bln = tgl.slice(0, 7);
-  var urut = 1 + db.all('TRANSAKSI').filter(function (x) { return String(x.tanggal).slice(0, 7) === bln; }).length;
-  var no = 'KW/' + bln.replace('-', '/') + '/' + ('000' + urut).slice(-4);
+  var tgl = CC.tanggal(), no = CC.nomorKuitansi(tgl);
   var trx = { id: CC.id('T'), no_kuitansi: no, tanggal: tgl, siswa_id: s.id, nama: s.nama, rombel: r.nama || '', items_json: JSON.stringify(items), total: total, diterima: diterima,
     kembalian: diterima - total, kurang: 0, metode: metode, catatan: CC.str(p.catatan), kasir_id: ctx.user.id, kasir_nama: ctx.user.nama, batal: '0', batal_alasan: '' };
   db.insert('TRANSAKSI', [trx]);
@@ -322,7 +351,7 @@ CC.STRUK_BAWAAN = {
     '[CUT]'
   ].join('\n')
 };
-CC.PRINTER_BAWAAN = { kertas: '58', metode: 'dialog', rangkap: 1, logo: true, potong: true };
+CC.PRINTER_BAWAAN = { kertas: '58', metode: 'pdf', rangkap: 1, logo: true, potong: true };
 CC.strukAktif = function () {
   var out = {}, rows = CC.env.db.all('ST_TEMPLATE');
   Object.keys(CC.STRUK_JENIS).forEach(function (j) {
@@ -362,7 +391,7 @@ CC.A['struk.pulihkan'] = { roles: ['admin'], tulis: true, fn: function (ctx, p) 
 CC.A['printer.simpan'] = { roles: ['admin'], tulis: true, fn: function (ctx, p) {
   var o = {};
   o.kertas = p.kertas === '80' ? '80' : '58';
-  o.metode = ['dialog', 'bluetooth', 'rawbt', 'a5'].indexOf(p.metode) >= 0 ? p.metode : 'dialog';
+  o.metode = p.metode === 'a5' ? 'pdf' : ['pdf', 'dialog', 'bluetooth', 'rawbt'].indexOf(p.metode) >= 0 ? p.metode : 'pdf';
   o.rangkap = Math.min(3, Math.max(1, Math.round(Number(p.rangkap) || 1)));
   o.logo = p.logo !== false; o.potong = p.potong !== false;
   CC.setCfg('printer', o);

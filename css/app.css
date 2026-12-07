@@ -622,3 +622,26 @@ a.kartu:hover, .kartu.kpi:hover { box-shadow: var(--bayang-naik); transform: tra
   #toasts { bottom: 88px; }
 }
 @media (prefers-reduced-motion: reduce) { .kartu, .btn, .bp-batang { transition: none !important; } a.kartu:hover, .kartu.kpi:hover { transform: none; } }
+
+/* ===== v2.2: kuitansi ber-QR & halaman cek keaslian ===== */
+.kuitansi .ttd { align-items: flex-end; }
+.kw-qr { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 8pt; color: #444; }
+.kw-qr-svg { display: block; }
+body.hal-cek-kw { background: linear-gradient(160deg, #e8f3ec 0%, #f6f8f7 60%); min-height: 100vh; }
+.cek-kw { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+.cek-kw-kartu { width: min(520px, 100%); background: #fff; border-radius: 24px; box-shadow: 0 18px 50px rgba(20, 60, 40, .12); padding: 28px; display: grid; gap: 18px; }
+.cek-kw-merek { display: flex; align-items: center; gap: 12px; }
+.cek-kw-merek b { display: block; font-size: 18px; color: var(--hijau-tua, #14532d); letter-spacing: .04em; }
+.cek-kw-merek small { color: var(--redup, #64748b); }
+.cek-kw-muat { color: var(--redup, #64748b); display: flex; gap: 10px; align-items: center; }
+.cek-kw-hasil { display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: start; border-radius: 16px; padding: 16px; }
+.cek-kw-hasil svg { width: 28px; height: 28px; margin: 8px; }
+.cek-kw-hasil h2 { margin: 0 0 4px; font-size: 19px; }
+.cek-kw-hasil p { margin: 0; }
+.cek-kw-hasil.sah { background: #dcfce7; color: #14532d; }
+.cek-kw-hasil.batal { background: #fef3c7; color: #78350f; }
+.cek-kw-hasil.palsu { background: #fee2e2; color: #7f1d1d; }
+.cek-kw-rinci { display: grid; grid-template-columns: 110px 1fr; gap: 8px 12px; margin: 0; font-size: 14.5px; }
+.cek-kw-rinci dt { color: var(--redup, #64748b); }
+.cek-kw-rinci dd { margin: 0; overflow-wrap: anywhere; }
+.cek-kw-kaki { display: flex; justify-content: flex-end; }
