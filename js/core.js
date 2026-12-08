@@ -4,7 +4,7 @@
    ========================================================================== */
 var CFG = window.CONFIG || {};
 var DEMO = !CFG.GAS_API_URL;
-var VERSI_FE = '2.2.0';
+var VERSI_FE = '2.3.0';
 
 /* ---------- Utilitas ---------- */
 function $(s, el) { return (el || document).querySelector(s); }
@@ -646,3 +646,119 @@ function mulaiAKSARA() {
     Sesi.muatBoot().then(function () { Data.pulihkanSesi(); Shell.pasang(); }, function () { Sesi.hapus(); Shell.layarLogin(); });
   } else Shell.layarLogin();
 }
+
+/* ---------- Urutkan tabel: klik judul kolom (semua tabel .tabel) ----------
+   Berlaku otomatis untuk setiap tabel yang dirender. Klik sekali = naik, dua kali = turun,
+   tiga kali = urutan awal. Pilihan diingat per halaman selama sesi sehingga tetap berlaku
+   saat data disegarkan di latar. Baris ringkasan (total / rata-rata) selalu di bawah. */
+var Urut = (function () {
+  var BULAN_ID = { jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, agu: 8, agt: 8, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, des: 12, dec: 12 };
+  var ingat = {};                                   // kunci tabel → { kol, arah }
+  function teksSel(td) {
+    if (!td) return '';
+    var inp = td.querySelector('input:not([type=checkbox]), select, textarea');
+    if (inp) return inp.value;
+    var t = td.getAttribute('data-urut'); if (t !== null) return t;
+    return td.textContent.replace(/\s+/g, ' ').trim();
+  }
+  function nilai(s) {
+    s = String(s).trim();
+    if (!s || s === '-' || s === '–') return { kosong: true };
+    var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return { n: +m[1] * 1e4 + +m[2] * 100 + +m[3] };
+    m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return { n: +m[3] * 1e4 + +m[2] * 100 + +m[1] };
+    m = s.match(/^(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?\s+(\d{4})/); if (m && BULAN_ID[m[2].toLowerCase()]) return { n: +m[3] * 1e4 + BULAN_ID[m[2].toLowerCase()] * 100 + +m[1] };
+    var a = s.replace(/^Rp\s*/i, '').replace(/\s*(%|hari|siswa|buku|kali)$/i, '');
+    if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(a)) return { n: +a.replace(/\./g, '').replace(',', '.') };
+    if (/^-?\d+(,\d+)?$/.test(a)) return { n: +a.replace(',', '.') };
+    if (/^-?\d+\.\d+$/.test(a)) return { n: +a };
+    return { t: s.toLowerCase() };
+  }
+  function banding(x, y) {
+    if (x.kosong || y.kosong) return x.kosong && y.kosong ? 0 : x.kosong ? 1 : -1;     // kosong selalu di bawah
+    if (x.n !== undefined && y.n !== undefined) return x.n - y.n;
+    if (x.n !== undefined) return -1; if (y.n !== undefined) return 1;
+    return x.t.localeCompare(y.t, 'id', { numeric: true, sensitivity: 'base' });
+  }
+  /* peta kolom judul (memperhitungkan rowspan/colspan) → indeks kolom data */
+  function petaJudul(tabel) {
+    var grid = [], hasil = [];
+    $$('thead tr', tabel).forEach(function (tr, r) {
+      grid[r] = grid[r] || []; var c = 0;
+      Array.prototype.forEach.call(tr.cells, function (th) {
+        while (grid[r][c]) c++;
+        var rs = th.rowSpan || 1, cs = th.colSpan || 1;
+        for (var i = 0; i < rs; i++) for (var j = 0; j < cs; j++) { grid[r + i] = grid[r + i] || []; grid[r + i][c + j] = 1; }
+        if (cs === 1) hasil.push({ th: th, kol: c });
+        c += cs;
+      });
+    });
+    return hasil;
+  }
+  function selKolom(tr, kol) {
+    var c = 0;
+    for (var i = 0; i < tr.cells.length; i++) { var cs = tr.cells[i].colSpan || 1; if (kol >= c && kol < c + cs) return cs === 1 ? tr.cells[i] : null; c += cs; }
+    return null;
+  }
+  function bolehUrut(th) {
+    if (th.classList.contains('aksi') || th.classList.contains('cek-sel') || th.hasAttribute('data-tanpa-urut')) return false;
+    if (th.querySelector('input, button, select')) return false;
+    return th.textContent.trim() !== '';
+  }
+  function kunci(tabel) {
+    var hal = tabel.closest('.isi-hal'), semua = hal ? $$('table.tabel', hal) : [tabel];
+    return (hal ? hal.getAttribute('data-hal') : 'modal') + '#' + semua.indexOf(tabel) + '#' + $$('thead th', tabel).map(function (t) { return t.textContent.trim(); }).join('|').slice(0, 120);
+  }
+  function terapkan(tabel, kol, arah) {
+    var tb = tabel.tBodies[0]; if (!tb) return;
+    var rows = Array.prototype.slice.call(tb.rows);
+    if (!tabel.__asal) tabel.__asal = rows.slice();
+    var tetap = rows.filter(function (r) { return r.classList.contains('baris-rata') || r.classList.contains('total') || r.hasAttribute('data-tetap') || (r.cells.length === 1 && r.cells[0].colSpan > 1); });
+    var isi = rows.filter(function (r) { return tetap.indexOf(r) < 0; });
+    if (!arah) isi = tabel.__asal.filter(function (r) { return isi.indexOf(r) >= 0; });
+    else {
+      var v = isi.map(function (r, i) { return { r: r, v: nilai(teksSel(selKolom(r, kol))), i: i }; });
+      v.sort(function (a, b) { var h = banding(a.v, b.v); if (a.v.kosong || b.v.kosong) return h || a.i - b.i; return (arah === 'turun' ? -h : h) || a.i - b.i; });
+      isi = v.map(function (x) { return x.r; });
+    }
+    var f = document.createDocumentFragment(); isi.concat(tetap).forEach(function (r) { f.appendChild(r); }); tb.appendChild(f);
+    petaJudul(tabel).forEach(function (p) {
+      var aktif = arah && p.kol === kol;
+      p.th.classList.toggle('urut-naik', aktif && arah === 'naik'); p.th.classList.toggle('urut-turun', aktif && arah === 'turun');
+      if (p.th.classList.contains('bisa-urut')) p.th.setAttribute('aria-sort', aktif ? (arah === 'naik' ? 'ascending' : 'descending') : 'none');
+    });
+  }
+  function siapkan(tabel) {
+    if (!tabel.tHead) return;
+    if (tabel.__urutSiap) {                                   // isi tbody diganti tanpa mengganti tabel → urutkan lagi
+      var tb = tabel.tBodies[0], baru = tb && Array.prototype.some.call(tb.rows, function (r) { return !tabel.__baris.has(r); });
+      if (!baru) return;
+      tabel.__asal = null; tabel.__baris = new Set(tb.rows);
+      var k0 = ingat[kunci(tabel)]; if (k0) terapkan(tabel, k0.kol, k0.arah);
+      return;
+    }
+    tabel.__baris = new Set(tabel.tBodies[0] ? tabel.tBodies[0].rows : []);
+    tabel.__urutSiap = true; tabel.__asal = null;
+    petaJudul(tabel).forEach(function (p) {
+      if (!bolehUrut(p.th)) return;
+      p.th.classList.add('bisa-urut'); p.th.tabIndex = 0; p.th.setAttribute('aria-sort', 'none'); p.th.title = (p.th.title ? p.th.title + ' · ' : '') + 'Klik untuk mengurutkan';
+      p.th.__kol = p.kol;
+    });
+    var k = ingat[kunci(tabel)]; if (k) terapkan(tabel, k.kol, k.arah);
+  }
+  function klik(th) {
+    var tabel = th.closest('table'); if (!tabel || th.__kol === undefined) return;
+    var key = kunci(tabel), now = ingat[key], arah = !now || now.kol !== th.__kol ? 'naik' : now.arah === 'naik' ? 'turun' : '';
+    if (arah) ingat[key] = { kol: th.__kol, arah: arah }; else delete ingat[key];
+    terapkan(tabel, th.__kol, arah);
+  }
+  function pindai(akar) { $$('table.tabel', akar || document).forEach(siapkan); }
+  var antre = false;
+  function pasang() {
+    document.addEventListener('click', function (e) { var th = e.target.closest && e.target.closest('th.bisa-urut'); if (th && !e.target.closest('a, button, input')) klik(th); });
+    document.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('th.bisa-urut')) { e.preventDefault(); klik(e.target); } });
+    new MutationObserver(function () { if (antre) return; antre = true; var jalan = function () { antre = false; pindai(); }; if (window.requestIdleCallback) requestIdleCallback(jalan, { timeout: 400 }); else setTimeout(jalan, 60); }).observe(document.body, { childList: true, subtree: true });   // dipindai setelah layar tergambar: tidak menambah waktu buka menu
+    pindai();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang); else pasang();
+  return { pindai: pindai, nilai: nilai, banding: banding };
+})();

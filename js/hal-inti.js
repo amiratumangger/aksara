@@ -72,7 +72,7 @@ var Impor = {
       judul: o.judul, lebar: 'lebar',
       isi: '<ol class="langkah-impor">' +
         '<li><b>Unduh template</b><span>' + o.ket + '</span><button class="btn sekunder kecil" type="button" data-templat>' + ikon('download') + 'Unduh template Excel</button></li>' +
-        '<li><b>Isi data</b><span>Isi mulai baris ke-2 lembar pertama. Lihat lembar <i>Petunjuk</i> dan <i>Contoh</i> di dalam template. Berkas <b>Daftar Peserta Didik</b> hasil unduhan Dapodik juga bisa langsung dipakai tanpa diubah.</span></li>' +
+        '<li><b>Isi data</b><span>' + (o.isiKet || 'Isi mulai baris ke-2 lembar pertama. Lihat lembar <i>Petunjuk</i> dan <i>Contoh</i> di dalam template. Berkas <b>Daftar Peserta Didik</b> hasil unduhan Dapodik juga bisa langsung dipakai tanpa diubah.') + '</span></li>' +
         '<li><b>Pilih berkas</b><span id="nama-berkas" class="redup">Belum ada berkas dipilih.</span><button class="btn sekunder kecil" type="button" data-pilih-berkas>' + ikon('upload') + 'Pilih berkas Excel</button></li>' +
         '</ol><div class="pratinjau-impor" id="pratinjau-impor" hidden></div>',
       saatBuka: function (el) {

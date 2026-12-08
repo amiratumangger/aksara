@@ -645,3 +645,29 @@ body.hal-cek-kw { background: linear-gradient(160deg, #e8f3ec 0%, #f6f8f7 60%); 
 .cek-kw-rinci dt { color: var(--redup, #64748b); }
 .cek-kw-rinci dd { margin: 0; overflow-wrap: anywhere; }
 .cek-kw-kaki { display: flex; justify-content: flex-end; }
+
+/* ===== v2.3: tabel tidak terpotong + urutkan kolom ===== */
+.tabel-wrap { margin: 0; max-width: 100%; }
+.kartu > .tabel-wrap { margin: 0 -22px -22px; border-radius: 0 0 var(--r) var(--r); }
+.kartu > .tabel-wrap:not(:last-child) { margin-bottom: 0; }
+.kartu.tanpa-pad > .tabel-wrap { margin: 0; }
+.kartu.tanpa-pad { overflow: visible; }
+.kartu.tanpa-pad > .tabel-wrap { border-radius: var(--r); }
+.modal .tabel-wrap { margin: 0; }
+.tabel td { overflow-wrap: break-word; }
+.tabel td.angka, .tabel td.nowrap, .tabel td.aksi { overflow-wrap: normal; }
+.tabel th:first-child, .tabel td:first-child { padding-left: 18px; }
+.tabel th:last-child, .tabel td:last-child { padding-right: 18px; }
+/* kolom lekat (No + Nama) di leger & grid rapor: lebar No tetap agar Nama tidak menimpa */
+.leger .lekat-kiri.no, .grid-rapor .lekat-kiri.no { width: 48px; min-width: 48px; max-width: 48px; box-sizing: border-box; padding-left: 14px; padding-right: 6px; }
+.leger .lekat-kiri.nama, .grid-rapor .lekat-kiri.nama { left: 48px; }
+.leger tbody tr:hover .lekat-kiri, .grid-rapor tbody tr:hover .lekat-kiri { background: #F4F8F5; }
+.leger tr.baris-rata .lekat-kiri { background: #F7F9F8; }
+/* judul kolom yang bisa diurutkan */
+.tabel th.bisa-urut { cursor: pointer; user-select: none; }
+.tabel th.bisa-urut::after { content: ''; display: inline-block; vertical-align: middle; margin-left: 5px; width: 0; height: 0; border: 4px solid transparent; border-top-color: currentColor; transform: translateY(2px); opacity: .25; }
+.tabel th.bisa-urut:hover { color: var(--teks); }
+.tabel th.bisa-urut:focus-visible { outline: 2px solid var(--biru); outline-offset: -2px; }
+.tabel th.urut-naik, .tabel th.urut-turun { color: var(--hijau-tua, #14532d); }
+.tabel th.urut-naik::after { border-top-color: transparent; border-bottom-color: currentColor; transform: translateY(-2px); opacity: 1; }
+.tabel th.urut-turun::after { opacity: 1; }

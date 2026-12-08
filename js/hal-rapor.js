@@ -274,7 +274,7 @@ Router.daftar('rapor-leger', {
           d.baris.map(function (b, i) {
             return '<tr><td class="lekat-kiri no redup">' + (i + 1) + '</td><td class="lekat-kiri nama"><b>' + esc(b.nama) + '</b></td>' + m.map(function (x) { var v = b.nilai[x.id]; return '<td class="angka' + (v !== null && v < c.kkm ? ' bawah-kkm' : '') + '">' + (v === null ? '<span class="redup">–</span>' : Rapor.fmt(v)) + '</td>'; }).join('') +
               '<td class="angka">' + Rapor.fmt(b.jumlah) + '</td><td class="angka"><b>' + Rapor.fmt(b.rata) + '</b></td><td class="angka">' + (b.peringkat ? '<span class="peringkat p' + Math.min(b.peringkat, 4) + '">' + b.peringkat + '</span>' : '–') + '</td></tr>';
-          }).join('') + '<tr class="baris-rata"><td></td><td><b>Rata-rata kelas</b></td>' + m.map(function (x) { return '<td class="angka"><b>' + Rapor.fmt(d.rataMapel[x.id]) + '</b></td>'; }).join('') + '<td colspan="3"></td></tr></tbody></table></div></div>';
+          }).join('') + '<tr class="baris-rata"><td class="lekat-kiri no"></td><td class="lekat-kiri nama"><b>Rata-rata kelas</b></td>' + m.map(function (x) { return '<td class="angka"><b>' + Rapor.fmt(d.rataMapel[x.id]) + '</b></td>'; }).join('') + '<td colspan="3"></td></tr></tbody></table></div></div>';
       }
       ctx.el.innerHTML = h;
       Rapor.pasangTaSem(ctx);
@@ -307,7 +307,7 @@ Router.daftar('rapor-cetak', {
     var st = ctx.st;
     return Q('rapor.leger', Rapor.q(st, { rombel_id: st.rombel || '' })).then(function (d) {
       if (ctx.basi()) return;
-      var h = '<div class="bilah-alat"><div class="kiri">' + pilihRombelRapor(st, d.rombel) + Rapor.pilihTaSem(st, d.cfg) + '</div><div class="kanan"><button class="btn utama" data-cetak-semua>' + ikon('print') + 'Cetak rapor 1 kelas</button></div></div>';
+      var h = '<div class="bilah-alat"><div class="kiri">' + pilihRombelRapor(st, d.rombel) + Rapor.pilihTaSem(st, d.cfg) + '</div><div class="kanan"><button class="btn sekunder" data-impor>' + ikon('upload') + 'Impor Excel</button><button class="btn utama" data-cetak-semua>' + ikon('print') + 'Cetak rapor 1 kelas</button></div></div>';
       h += '<div class="kartu"><div class="kartu-kepala"><h3>' + d.baris.length + ' siswa · ' + esc(d.rombel.nama) + '</h3><span class="redup kecil">Klik Ubah untuk mengisi kehadiran, ekstrakurikuler, dan catatan wali kelas.</span></div>' +
         tabel([{ judul: 'No' }, { judul: 'Nama' }, { judul: 'Rata-rata', kelas: 'angka' }, { judul: 'Rank', kelas: 'angka' }, { judul: 'S' }, { judul: 'I' }, { judul: 'A' }, { judul: 'Ekstrakurikuler' }, { judul: 'Catatan wali' }, { judul: '', kelas: 'aksi' }],
           d.baris.map(function (b, i) {
@@ -323,6 +323,7 @@ Router.daftar('rapor-cetak', {
       ctx.on('click', '[data-ubah]', function (e, b) { formWaliRapor(cari(b.dataset.ubah), d, st); });
       ctx.on('click', '[data-cetak]', function (e, b) { cetakRapor(d.rombel.id, [b.dataset.cetak], st, b); });
       ctx.on('click', '[data-cetak-semua]', function (e, b) { cetakRapor(d.rombel.id, null, st, b); });
+      ctx.on('click', '[data-impor]', function () { imporRaporWali(d, st); });
     });
   }
 });
@@ -443,3 +444,82 @@ Router.daftar('rapor-atur', {
     });
   }
 });
+
+/* ---------- Impor Excel kehadiran, ekstrakurikuler & catatan wali (Rapor & Kehadiran) ---------- */
+var KOLOM_RAPOR_WALI = ['id', 'nis', 'nisn', 'nama', 'sakit', 'izin', 'alpha', 'ekskul_1', 'predikat_1', 'keterangan_1', 'ekskul_2', 'predikat_2', 'keterangan_2', 'ekskul_3', 'predikat_3', 'keterangan_3', 'catatan_wali'];
+var PETUNJUK_RAPOR_WALI = {
+  id: [0, 'Kode siswa di AKSARA (sudah terisi di template). Jangan diubah; dipakai untuk mencocokkan siswa.'],
+  nis: [0, 'NIS siswa. Dipakai bila kolom id kosong.'],
+  nisn: [0, 'NISN siswa. Dipakai bila kolom id kosong.'],
+  nama: [1, 'Nama siswa. Dipakai untuk mencocokkan bila id, NIS, dan NISN kosong.'],
+  sakit: [0, 'Jumlah hari sakit (angka 0–365). Kosong = tidak diubah.'],
+  izin: [0, 'Jumlah hari izin (angka 0–365). Kosong = tidak diubah.'],
+  alpha: [0, 'Jumlah hari tanpa keterangan (angka 0–365). Kosong = tidak diubah.'],
+  ekskul_1: [0, 'Nama kegiatan ekstrakurikuler pertama, misalnya Pramuka. Bila semua kolom ekskul kosong, ekskul lama tidak diubah.'],
+  predikat_1: [0, 'A, B, C, atau D.'],
+  keterangan_1: [0, 'Keterangan singkat, misalnya "Aktif dan disiplin".'],
+  ekskul_2: [0, 'Ekstrakurikuler kedua (boleh kosong).'], predikat_2: [0, 'A, B, C, atau D.'], keterangan_2: [0, ''],
+  ekskul_3: [0, 'Ekstrakurikuler ketiga (boleh kosong).'], predikat_3: [0, 'A, B, C, atau D.'], keterangan_3: [0, ''],
+  catatan_wali: [0, 'Catatan wali kelas untuk rapor, maksimal 600 karakter. Kosong = tidak diubah.']
+};
+function imporRaporWali(d, st) {
+  var r = d.rombel;
+  var cari = function (b) {
+    var id = String(b.id || '').trim(), nisn = String(b.nisn || '').trim(), nis = String(b.nis || '').trim(), nm = String(b.nama || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    return d.baris.filter(function (s) { return id && s.id === id; })[0] || d.baris.filter(function (s) { return nisn && String(s.nisn || '') === nisn; })[0] ||
+      d.baris.filter(function (s) { return nis && String(s.nis || '') === nis; })[0] || d.baris.filter(function (s) { return nm && String(s.nama || '').toLowerCase().replace(/\s+/g, ' ') === nm; })[0] || null;
+  };
+  return Impor.buka({
+    judul: 'Impor Kehadiran, Ekskul & Catatan · ' + r.nama,
+    ket: 'Template berisi ' + d.baris.length + ' siswa ' + esc(r.nama) + ' semester ' + d.semester + ' beserta data yang sudah ada. Cukup isi atau ubah kolom yang perlu.',
+    isiKet: 'Isi lembar pertama. Satu baris = satu siswa. Kolom angka diisi jumlah hari. Sel yang dikosongkan tidak mengubah data lama. Lihat lembar <i>Petunjuk</i> dan <i>Contoh</i>.',
+    unduhTemplat: function () {
+      return Impor.templat('Template Kehadiran ' + r.nama + ' S' + d.semester + ' ' + String(d.ta).replace('/', '-') + '.xlsx', 'Kehadiran ' + r.nama, KOLOM_RAPOR_WALI, PETUNJUK_RAPOR_WALI,
+        [{ id: '(otomatis)', nis: '2425001', nisn: '0091234567', nama: 'MARIA GORETI KEWA', sakit: 2, izin: 1, alpha: 0, ekskul_1: 'Pramuka', predikat_1: 'A', keterangan_1: 'Aktif dan disiplin', ekskul_2: 'Paduan Suara', predikat_2: 'B', keterangan_2: '', ekskul_3: '', predikat_3: '', keterangan_3: '', catatan_wali: 'Pertahankan semangat belajarmu dan tingkatkan kedisiplinan.' }],
+        d.baris.map(function (s) {
+          var o = { id: s.id, nis: s.nis || '', nisn: s.nisn || '', nama: s.nama, sakit: s.sakit, izin: s.izin, alpha: s.alpha, catatan_wali: s.catatan || '' };
+          [0, 1, 2].forEach(function (i) { var e = s.ekstra[i] || {}; o['ekskul_' + (i + 1)] = e.nama || ''; o['predikat_' + (i + 1)] = e.nilai || ''; o['keterangan_' + (i + 1)] = e.keterangan || ''; });
+          return o;
+        }));
+    },
+    olah: function (aoa) {
+      var baris = Impor.keObjek(aoa).baris.map(function (x) { var o = {}; Object.keys(x).forEach(function (k) { o[k.trim().toLowerCase().replace(/\s+/g, '_')] = String(x[k]).trim(); }); return o; });
+      if (!baris.length || baris[0].nama === undefined) throw new Error('Kolom "nama" tidak ditemukan. Gunakan template dari tombol Unduh template Excel.');
+      var kirim = [], salah = [], tidak = [], sudah = {};
+      var hasil = baris.map(function (b, i) {
+        var s = cari(b), masalah = [];
+        if (!s) { tidak.push(b.nama || ('baris ' + (i + 2))); return { b: b, st: 'tidak' }; }
+        if (sudah[s.id]) { masalah.push('siswa muncul dua kali'); } sudah[s.id] = 1;
+        var angka = function (k) { var v = String(b[k] === undefined ? '' : b[k]).trim(); if (v === '') return s[k]; if (!/^\d+$/.test(v) || +v > 365) { masalah.push(k + ' harus angka 0–365'); return s[k]; } return +v; };
+        var o = { siswa_id: s.id, sakit: angka('sakit'), izin: angka('izin'), alpha: angka('alpha') };
+        var adaEk = [1, 2, 3].some(function (n) { return ['ekskul_', 'predikat_', 'keterangan_'].some(function (p) { return String(b[p + n] || '').trim(); }); });
+        if (adaEk) {
+          o.ekstra = [1, 2, 3].map(function (n) {
+            var p = String(b['predikat_' + n] || '').trim().toUpperCase();
+            if (p && ['A', 'B', 'C', 'D'].indexOf(p) < 0) { masalah.push('predikat ' + n + ' harus A/B/C/D'); p = ''; }
+            return { nama: String(b['ekskul_' + n] || '').trim(), nilai: p, keterangan: String(b['keterangan_' + n] || '').trim() };
+          }).filter(function (e) { return e.nama; }).concat(s.ekstra.slice(3));
+        } else o.ekstra = s.ekstra;
+        var cat = String(b.catatan_wali === undefined ? '' : b.catatan_wali).trim();
+        if (cat.length > 600) { masalah.push('catatan lebih dari 600 karakter (dipotong)'); cat = cat.slice(0, 600); }
+        o.catatan = cat || s.catatan || '';
+        if (masalah.length) salah.push(s.nama + ': ' + masalah.join(', '));
+        kirim.push(o);
+        return { b: b, s: s, o: o, masalah: masalah };
+      });
+      var html = '<div class="ringkas-impor"><span class="lencana biru">Template AKSARA · ' + esc(r.nama) + '</span><b>' + kirim.length + ' siswa cocok</b>' + (tidak.length ? '<span class="lencana merah">' + tidak.length + ' tidak ditemukan</span>' : '') + '</div>' +
+        tabel([{ judul: 'Nama' }, { judul: 'S', kelas: 'angka' }, { judul: 'I', kelas: 'angka' }, { judul: 'A', kelas: 'angka' }, { judul: 'Ekstrakurikuler' }, { judul: 'Catatan' }, { judul: 'Status' }], hasil.map(function (h) {
+          if (h.st === 'tidak') return '<tr><td>' + esc(h.b.nama || '-') + '</td><td colspan="5" class="redup">Tidak ada di rombel ' + esc(r.nama) + '</td><td>' + UI.lencana('Dilewati', 'merah') + '</td></tr>';
+          var o = h.o;
+          return '<tr><td><b>' + esc(h.s.nama) + '</b></td><td class="angka">' + o.sakit + '</td><td class="angka">' + o.izin + '</td><td class="angka">' + o.alpha + '</td><td><small>' + esc(o.ekstra.map(function (e) { return e.nama + (e.nilai ? ' (' + e.nilai + ')' : ''); }).join(', ') || '–') + '</small></td>' +
+            '<td><small>' + esc(o.catatan.length > 50 ? o.catatan.slice(0, 50) + '…' : o.catatan || '–') + '</small></td><td>' + (h.masalah.length ? UI.lencana(h.masalah[0], 'kuning') : UI.lencana('Siap', 'hijau')) + '</td></tr>';
+        })) + (salah.length ? '<p class="teks kecil">Nilai yang tidak valid diabaikan (data lama dipakai): ' + esc(salah.slice(0, 5).join('; ')) + (salah.length > 5 ? '; …' : '') + '</p>' : '');
+      return { html: html, jumlah: kirim.length, kirim: function () {
+        return simpanLalu('rapor.wali.simpan', Rapor.q(st, { rombel_id: r.id, baris: kirim }), 'rapor-cetak').then(function (x) {
+          Router.muatUlang();
+          return 'Data rapor ' + x.jumlah + ' siswa ' + r.nama + ' tersimpan' + (tidak.length ? ', ' + tidak.length + ' baris dilewati.' : '.');
+        });
+      } };
+    }
+  });
+}
