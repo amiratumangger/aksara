@@ -224,9 +224,14 @@ CC.A['trx.list'] = { roles: ['bendahara'], fn: function (ctx, p) {
    ======================================================================== */
 CC.KATEGORI_KELUAR_BAWAAN = ['Alat Tulis Kantor', 'Listrik, Air & Internet', 'Honor & Transport', 'Pemeliharaan Sarana', 'Konsumsi Rapat', 'Kegiatan Siswa', 'Perjalanan Dinas', 'Lainnya'];
 CC.METODE_KELUAR = ['Tunai', 'Transfer'];
+/* Kategori yang melibatkan guru: kolom guru '1'/'0'; kosong = tebak dari nama (honor, transport, perjalanan dinas) */
+CC.KATEGORI_GURU_RE = /honor|transport|perjalanan dinas|uang saku|insentif/i;
+CC.kategoriGuru = function (k) { var g = CC.str(k && k.guru); return g === '' ? CC.KATEGORI_GURU_RE.test(k && k.nama || '') : g === '1'; };
+CC.MAKS_RINCIAN = 80;
 CC.keluarPublik = function (x) {
   return { id: x.id, no_bukti: x.no_bukti, tanggal: x.tanggal, kategori_id: x.kategori_id, kategori: x.kategori, uraian: x.uraian, penerima: x.penerima || '', jumlah: Number(x.jumlah || 0),
-    metode: x.metode || 'Tunai', catatan: x.catatan || '', kasir_nama: x.kasir_nama || '', batal: String(x.batal) === '1', batal_alasan: x.batal_alasan || '' };
+    metode: x.metode || 'Tunai', catatan: x.catatan || '', kasir_nama: x.kasir_nama || '', batal: String(x.batal) === '1', batal_alasan: x.batal_alasan || '',
+    rincian: (CC.json(x.rincian_json, []) || []).map(function (r) { return { nama: CC.str(r.nama), nip: CC.str(r.nip), jumlah: Number(r.jumlah || 0) }; }) };
 };
 CC.nomorBuktiKeluar = function (tgl) {
   var awal = 'KLR/' + String(tgl).slice(0, 4) + '/' + String(tgl).slice(5, 7) + '/', maks = 0;
@@ -235,7 +240,7 @@ CC.nomorBuktiKeluar = function (tgl) {
 };
 CC.A['keluar.kategori.list'] = { roles: ['bendahara'], fn: function () {
   var pakai = {}; CC.env.db.all('PENGELUARAN').forEach(function (x) { if (String(x.batal) !== '1') { var k = pakai[x.kategori_id] = pakai[x.kategori_id] || { n: 0, jumlah: 0 }; k.n++; k.jumlah += Number(x.jumlah || 0); } });
-  return CC.env.db.all('KATEGORI_KELUAR').map(function (k) { var u = pakai[k.id] || { n: 0, jumlah: 0 }; return { id: k.id, nama: k.nama, aktif: String(k.aktif) !== '0', urut: Number(k.urut || 0), dipakai: u.n, jumlah: u.jumlah }; })
+  return CC.env.db.all('KATEGORI_KELUAR').map(function (k) { var u = pakai[k.id] || { n: 0, jumlah: 0 }; return { id: k.id, nama: k.nama, aktif: String(k.aktif) !== '0', guru: CC.kategoriGuru(k), urut: Number(k.urut || 0), dipakai: u.n, jumlah: u.jumlah }; })
     .sort(function (a, b) { return (b.aktif - a.aktif) || a.urut - b.urut || a.nama.localeCompare(b.nama); });
 } };
 CC.A['keluar.kategori.simpan'] = { roles: ['bendahara'], tulis: true, fn: function (ctx, p) {
@@ -243,6 +248,8 @@ CC.A['keluar.kategori.simpan'] = { roles: ['bendahara'], tulis: true, fn: functi
   var db = CC.env.db, id = CC.str(p.id), nama = CC.str(p.nama).slice(0, 60);
   if (db.all('KATEGORI_KELUAR').some(function (k) { return k.nama.toLowerCase() === nama.toLowerCase() && k.id !== id; })) throw CC.galat('VALIDATION', 'Kategori ' + nama + ' sudah ada.', { nama: 'Sudah ada' });
   var isi = { nama: nama, aktif: p.aktif === false || p.aktif === '0' ? '0' : '1' };
+  if (p.guru !== undefined) isi.guru = p.guru === true || p.guru === '1' ? '1' : '0';
+  else if (!id) isi.guru = CC.KATEGORI_GURU_RE.test(nama) ? '1' : '0';
   if (id && db.get('KATEGORI_KELUAR', id)) {
     db.update('KATEGORI_KELUAR', id, isi);
     db.all('PENGELUARAN').forEach(function (x) { if (x.kategori_id === id && x.kategori !== nama) db.update('PENGELUARAN', x.id, { kategori: nama }); });
@@ -259,7 +266,7 @@ CC.A['keluar.kategori.hapus'] = { roles: ['bendahara'], tulis: true, fn: functio
 CC.A['keluar.kategori.bawaan'] = { roles: ['bendahara'], tulis: true, fn: function (ctx) {
   var db = CC.env.db, ada = {}, n0 = db.all('KATEGORI_KELUAR').length;
   db.all('KATEGORI_KELUAR').forEach(function (k) { ada[k.nama.toLowerCase()] = 1; });
-  var baru = CC.KATEGORI_KELUAR_BAWAAN.filter(function (n) { return !ada[n.toLowerCase()]; }).map(function (n, i) { return { id: CC.id('KK'), nama: n, aktif: '1', urut: n0 + i }; });
+  var baru = CC.KATEGORI_KELUAR_BAWAAN.filter(function (n) { return !ada[n.toLowerCase()]; }).map(function (n, i) { return { id: CC.id('KK'), nama: n, aktif: '1', urut: n0 + i, guru: CC.KATEGORI_GURU_RE.test(n) ? '1' : '0' }; });
   if (baru.length) db.insert('KATEGORI_KELUAR', baru);
   CC.audit(ctx, 'keluar.kategori', baru.length + ' kategori bawaan ditambahkan');
   return { jumlah: baru.length };
@@ -272,9 +279,30 @@ CC.A['keluar.list'] = { roles: ['bendahara'], fn: function (ctx, p) {
   sah.forEach(function (x) { perKategori[x.kategori] = (perKategori[x.kategori] || 0) + x.jumlah; });
   return { dari: dari, sampai: sampai, kategori_id: kat, baris: rows, total: sah.reduce(function (a, x) { return a + x.jumlah; }, 0), jumlah: sah.length, batal: rows.length - sah.length, perKategori: perKategori };
 } };
+/* Nama guru/pegawai untuk dipilih di pengeluaran: akun guru, wali kelas, operator, nama wali di Rombel, pengampu, dan nama yang pernah diketik manual */
+CC.A['keluar.guru.list'] = { roles: ['bendahara'], fn: function () {
+  var db = CC.env.db, peta = {}, tambah = function (nama, nip, sumber) { nama = CC.str(nama); if (!nama) return; var k = nama.toLowerCase().replace(/\s+/g, ' '); if (!peta[k]) peta[k] = { nama: nama, nip: CC.str(nip), sumber: sumber }; else if (!peta[k].nip && nip) peta[k].nip = CC.str(nip); };
+  db.all('USER').forEach(function (u) { if (String(u.aktif) !== '0' && ['guru', 'walikelas', 'operator'].indexOf(u.peran) >= 0) tambah(u.nama, u.nip, CC.PERAN[u.peran]); });
+  db.all('ROMBEL').forEach(function (r) { tambah(r.wali_nama, r.wali_nip, 'Wali ' + r.nama); });
+  db.all('PENGELUARAN').forEach(function (x) { (CC.json(x.rincian_json, []) || []).forEach(function (r) { tambah(r.nama, r.nip, 'Pernah diinput'); }); });
+  return Object.keys(peta).map(function (k) { return peta[k]; }).sort(function (a, b) { return a.nama.localeCompare(b.nama); });
+} };
 CC.A['keluar.simpan'] = { roles: ['bendahara'], tulis: true, fn: function (ctx, p) {
+  var db = CC.env.db, k = db.get('KATEGORI_KELUAR', p.kategori_id), rincian = null;
+  if (k && CC.kategoriGuru(k) && Array.isArray(p.rincian) && p.rincian.length) {
+    if (p.rincian.length > CC.MAKS_RINCIAN) throw CC.galat('VALIDATION', 'Maksimal ' + CC.MAKS_RINCIAN + ' nama dalam satu bukti.');
+    rincian = p.rincian.map(function (r, i) {
+      var nm = CC.str(r.nama).slice(0, 80), j = Math.round(Number(String(r.jumlah).replace(/[^\d]/g, '')) || 0);
+      if (!nm) throw CC.galat('VALIDATION', 'Nama baris ' + (i + 1) + ' kosong.');
+      if (!(j > 0)) throw CC.galat('VALIDATION', 'Jumlah untuk ' + nm + ' harus lebih dari 0.');
+      return { nama: nm, nip: CC.str(r.nip).slice(0, 30), jumlah: j };
+    });
+    var dobel = rincian.filter(function (r, i) { return rincian.findIndex(function (x) { return x.nama.toLowerCase() === r.nama.toLowerCase(); }) !== i; })[0];
+    if (dobel) throw CC.galat('VALIDATION', 'Nama ' + dobel.nama + ' tercantum dua kali.');
+    p.jumlah = rincian.reduce(function (a, r) { return a + r.jumlah; }, 0);
+    p.penerima = rincian.length === 1 ? rincian[0].nama : rincian[0].nama + ' dkk. (' + rincian.length + ' orang)';
+  }
   CC.wajib(p, ['tanggal', 'kategori_id', 'uraian', 'jumlah']);
-  var db = CC.env.db, k = db.get('KATEGORI_KELUAR', p.kategori_id);
   if (!k) throw CC.galat('VALIDATION', 'Pilih kategori pengeluaran.', { kategori_id: 'Pilih kategori' });
   if (String(k.aktif) === '0') throw CC.galat('VALIDATION', 'Kategori ' + k.nama + ' sedang nonaktif.', { kategori_id: 'Nonaktif' });
   var tgl = CC.tglISO(p.tanggal);
@@ -283,7 +311,7 @@ CC.A['keluar.simpan'] = { roles: ['bendahara'], tulis: true, fn: function (ctx, 
   var jumlah = Math.round(Number(String(p.jumlah).replace(/[^\d]/g, '')) || 0);
   if (!(jumlah > 0)) throw CC.galat('VALIDATION', 'Jumlah harus lebih dari 0.', { jumlah: 'Isi angka' });
   var x = { id: CC.id('K'), no_bukti: CC.nomorBuktiKeluar(tgl), tanggal: tgl, kategori_id: k.id, kategori: k.nama, uraian: CC.str(p.uraian).slice(0, 300), penerima: CC.str(p.penerima).slice(0, 100),
-    jumlah: jumlah, metode: CC.METODE_KELUAR.indexOf(p.metode) >= 0 ? p.metode : 'Tunai', catatan: CC.str(p.catatan).slice(0, 300), kasir_id: ctx.user.id, kasir_nama: ctx.user.nama, batal: '0', batal_alasan: '', dibuat: CC.waktu() };
+    jumlah: jumlah, metode: CC.METODE_KELUAR.indexOf(p.metode) >= 0 ? p.metode : 'Tunai', catatan: CC.str(p.catatan).slice(0, 300), kasir_id: ctx.user.id, kasir_nama: ctx.user.nama, batal: '0', batal_alasan: '', dibuat: CC.waktu(), rincian_json: rincian ? JSON.stringify(rincian) : '' };
   db.insert('PENGELUARAN', [x]);
   CC.audit(ctx, 'keluar.simpan', x.no_bukti + ' ' + k.nama + ' ' + CC.rupiah(jumlah));
   return CC.keluarPublik(x);

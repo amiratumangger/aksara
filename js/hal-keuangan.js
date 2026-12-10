@@ -3,7 +3,7 @@
    Tarif Biaya. Satu loket untuk SPP bulanan dan biaya sekali bayar, kuitansi
    bernomor, jurnal harian, tunggakan, dan pengingat WhatsApp lewat antrean.
    ========================================================================== */
-aksiBaca('keluar.list keluar.kategori.list tarif.list spp.siswa trx.list tunggakan.list notif.pengaturan notif.antrean struk.get struk.riwayat');
+aksiBaca('keluar.list keluar.kategori.list keluar.guru.list tarif.list spp.siswa trx.list tunggakan.list notif.pengaturan notif.antrean struk.get struk.riwayat');
 
 var METODE = ['Tunai', 'Transfer', 'QRIS'];
 function namaBulanTA(ta, b) { var a = String(ta).split('/'); return BULAN[b - 1] + ' ' + (b >= 7 ? a[0] : a[1]); }
@@ -319,6 +319,7 @@ function ttdBendahara(s) { return '<div class="ttd-blok"><div>&nbsp;</div><div>B
    ======================================================================== */
 var BuktiKeluar = {
   html: function (x, s) {
+    if (x.rincian && x.rincian.length) return BuktiKeluar.tandaTerima(x, s);
     return '<style>@page{size:A5 landscape;margin:9mm 11mm}</style><div class="kuitansi">' + Cetak.kop(s) +
       '<h1>BUKTI PENGELUARAN KAS</h1><h2>No. ' + esc(x.no_bukti) + (x.batal ? ' · <b style="color:#b91c1c">DIBATALKAN</b>' : '') + '</h2>' +
       '<table class="tanpa-garis"><tr><td style="width:170px">Tanggal</td><td>: ' + esc(Fmt.tgl(x.tanggal)) + '</td></tr>' +
@@ -330,10 +331,26 @@ var BuktiKeluar = {
       '<div class="ttd-blok" style="min-width:150px"><div>Mengetahui,</div><div>' + esc(s.kepsek_jabatan || 'Kepala Sekolah') + '</div><div class="ttd-ruang"></div><div class="ttd-nama">' + esc(s.kepsek_nama || '') + '</div><div>NIP. ' + esc(s.kepsek_nip || '-') + '</div></div>' +
       '<div class="ttd-blok" style="min-width:150px"><div>' + esc(s.tempat_cetak || s.kota || '') + ', ' + esc(Fmt.tgl(x.tanggal)) + '</div><div>Bendahara,</div><div class="ttd-ruang"></div><div class="ttd-nama">' + esc(s.bendahara_nama || x.kasir_nama || '') + '</div>' + (s.bendahara_nip ? '<div>NIP. ' + esc(s.bendahara_nip) + '</div>' : '') + '</div></div></div>';
   },
+  /* Daftar tanda terima (kategori yang melibatkan guru): satu baris per guru, kolom tanda tangan zig-zag */
+  tandaTerima: function (x, s) {
+    var baris = x.rincian.map(function (r, i) {
+      var no = i + 1, kiri = no % 2 === 1;
+      return '<tr><td class="tengah">' + no + '</td><td><b>' + esc(r.nama) + '</b>' + (r.nip ? '<br><small>NIP. ' + esc(r.nip) + '</small>' : '') + '</td><td class="kanan nowrap">' + Fmt.rp(r.jumlah) + '</td>' +
+        '<td class="ttd-zz">' + (kiri ? '<span class="zz kiri">' + no + '. ..................</span>' : '<span class="zz kanan">' + no + '. ..................</span>') + '</td></tr>';
+    }).join('');
+    return '<style>@page{size:A4 portrait;margin:14mm 16mm}.tt td,.tt th{padding:5px 7px;vertical-align:middle}.tt .ttd-zz{width:34%;height:34px;position:relative}.tt .zz{position:absolute;bottom:6px;font-size:9pt;color:#333}.tt .zz.kiri{left:8px}.tt .zz.kanan{left:50%}.info-tt td{border:0;padding:2px 4px}</style>' +
+      '<div class="kuitansi">' + Cetak.kop(s) + '<h1>DAFTAR TANDA TERIMA</h1><h2>' + esc(x.kategori) + ' · No. ' + esc(x.no_bukti) + (x.batal ? ' · <b style="color:#b91c1c">DIBATALKAN</b>' : '') + '</h2>' +
+      '<table class="tanpa-garis info-tt"><tr><td style="width:150px">Untuk keperluan</td><td>: ' + esc(x.uraian) + '</td></tr><tr><td>Tanggal</td><td>: ' + esc(Fmt.tgl(x.tanggal)) + '</td></tr><tr><td>Metode</td><td>: ' + esc(x.metode) + '</td></tr>' + (x.catatan ? '<tr><td>Catatan</td><td>: ' + esc(x.catatan) + '</td></tr>' : '') + '</table>' +
+      '<table class="tt"><thead><tr><th style="width:34px">No</th><th>Nama</th><th style="width:120px">Jumlah</th><th>Tanda tangan</th></tr></thead><tbody>' + baris +
+      '<tr><th colspan="2" class="kanan">JUMLAH</th><th class="kanan nowrap">' + Fmt.rp(x.jumlah) + '</th><th></th></tr></tbody></table>' +
+      '<p style="margin:6px 0 0"><i>Terbilang: ' + esc(terbilang(x.jumlah)) + '</i></p>' +
+      '<div class="ttd" style="margin-top:16px"><div class="ttd-blok" style="min-width:170px"><div>Mengetahui,</div><div>' + esc(s.kepsek_jabatan || 'Kepala Sekolah') + '</div><div class="ttd-ruang"></div><div class="ttd-nama">' + esc(s.kepsek_nama || '') + '</div><div>NIP. ' + esc(s.kepsek_nip || '-') + '</div></div>' +
+      '<div class="ttd-blok" style="min-width:170px"><div>' + esc(s.tempat_cetak || s.kota || '') + ', ' + esc(Fmt.tgl(x.tanggal)) + '</div><div>Bendahara,</div><div class="ttd-ruang"></div><div class="ttd-nama">' + esc(s.bendahara_nama || x.kasir_nama || '') + '</div>' + (s.bendahara_nip ? '<div>NIP. ' + esc(s.bendahara_nip) + '</div>' : '') + '</div></div></div>';
+  },
   tampil: function (x) {
     return Q('config.get', {}).then(function (c) {
       return UI.modal({ judul: 'Bukti ' + x.no_bukti, lebar: 'lebar', isi: '<div class="pratinjau-kuitansi">' + BuktiKeluar.html(x, c.sekolah) + '</div>',
-        tombol: [{ teks: 'Tutup', kelas: 'sekunder', nilai: false }, { teks: ikon('print') + 'Cetak bukti (A5)', kelas: 'utama', aksi: function () { Cetak.buka('Bukti ' + x.no_bukti, BuktiKeluar.html(x, c.sekolah)); return false; } }] });
+        tombol: [{ teks: 'Tutup', kelas: 'sekunder', nilai: false }, { teks: ikon('print') + (x.rincian && x.rincian.length ? 'Cetak daftar tanda terima (A4)' : 'Cetak bukti (A5)'), kelas: 'utama', aksi: function () { Cetak.buka((x.rincian && x.rincian.length ? 'Tanda Terima ' : 'Bukti ') + x.no_bukti, BuktiKeluar.html(x, c.sekolah)); return false; } }] });
     }, UI.galat);
   }
 };
@@ -344,31 +361,101 @@ function formBatalKeluar(x, halId) {
       return simpanLalu('keluar.batal', { id: x.id, alasan: Form.baca(el).alasan }, halId).then(function () { UI.toast('Pengeluaran dibatalkan.'); Router.muatUlang(); return true; });
     } }] });
 }
-function formKeluar(kategori) {
-  var aktif = kategori.filter(function (k) { return k.aktif; });
+function formKeluar(kategori, guru) {
+  var aktif = kategori.filter(function (k) { return k.aktif; }), rincian = [], pilihSaran = 0;
+  guru = guru || [];
   if (!aktif.length) return UI.toast('Buat kategori pengeluaran dulu (tombol Kategori).', 'galat');
-  return UI.modal({ judul: 'Catat pengeluaran', isi: Form.html([
+  var blok = '<div class="blok-guru" hidden><div class="bg-kepala"><div><b>' + ikon('users') + 'Guru / penerima</b><small>Pilih dari daftar, bisa lebih dari satu. Nama tidak ada? Ketik lalu tekan Enter.</small></div></div>' +
+    '<div class="bg-cari">' + ikon('search') + '<input id="bg-q" placeholder="Ketik nama guru…" autocomplete="off"><div class="bg-saran" hidden></div></div>' +
+    '<div class="bg-daftar"></div>' +
+    '<div class="bg-bawah"><div class="bg-sama"><span>Jumlah sama untuk semua</span><input id="bg-sama" inputmode="numeric" placeholder="Rp"><button type="button" class="btn sekunder kecil" data-bg-sama>Terapkan</button></div>' +
+    '<div class="bg-total"><span id="bg-n">0 orang</span><b id="bg-total">Rp 0</b></div></div></div>';
+  return UI.modal({ judul: 'Catat pengeluaran', lebar: 'lebar', isi: Form.html([
     { k: 'tanggal', label: 'Tanggal', tipe: 'date', wajib: true, lebar: 'setengah' },
-    { k: 'kategori_id', label: 'Kategori', tipe: 'select', wajib: true, opsi: aktif.map(function (k) { return [k.id, k.nama]; }), kosong: '— pilih kategori —', lebar: 'setengah' },
+    { k: 'kategori_id', label: 'Kategori', tipe: 'select', wajib: true, opsi: aktif.map(function (k) { return [k.id, k.nama + (k.guru ? ' (pilih guru)' : '')]; }), kosong: '— pilih kategori —', lebar: 'setengah' },
     { k: 'uraian', label: 'Untuk keperluan / uraian', wajib: true, placeholder: 'Mis. Beli kertas HVS 5 rim untuk ujian', },
     { k: 'penerima', label: 'Dibayarkan kepada', placeholder: 'Nama orang / toko', lebar: 'setengah' },
     { k: 'jumlah', label: 'Jumlah (Rp)', wajib: true, tipe: 'number', lebar: 'setengah' },
     { k: 'metode', label: 'Metode', tipe: 'select', opsi: ['Tunai', 'Transfer'], lebar: 'setengah' },
     { k: 'catatan', label: 'Catatan (opsional)', lebar: 'setengah' }
-  ], { tanggal: hariIniISO(), metode: 'Tunai' }), tombol: [{ teks: 'Batal', kelas: 'sekunder', nilai: false }, { teks: ikon('check') + 'Simpan & lihat bukti', kelas: 'utama', aksi: function (el) {
-    return simpanLalu('keluar.simpan', Form.baca(el), 'pengeluaran', [['trx.list', { dari: awalBulan(), sampai: hariIniISO() }], ['config.get', {}]]).then(function (x) { UI.toast('Pengeluaran ' + x.no_bukti + ' tersimpan.'); Router.muatUlang(); setTimeout(function () { BuktiKeluar.tampil(x); }, 200); return true; });
+  ], { tanggal: hariIniISO(), metode: 'Tunai' }) + blok,
+  saatBuka: function (el) {
+    var bg = $('.blok-guru', el), q = $('#bg-q', el), saran = $('.bg-saran', el), fldPen = $('[name=penerima]', el).closest('.fld'), fldJml = $('[name=jumlah]', el).closest('.fld');
+    $('[name=uraian]', el).closest('.fld').after(bg);
+    var modeGuru = function () { var k = aktif.filter(function (x) { return x.id === $('[name=kategori_id]', el).value; })[0]; return !!(k && k.guru); };
+    var total = function () { return rincian.reduce(function (a, r) { return a + (Number(r.jumlah) || 0); }, 0); };
+    var segarTotal = function () { $('#bg-total', el).textContent = Fmt.rp(total()); $('#bg-n', el).textContent = rincian.length + ' orang'; };
+    var gambar = function () {
+      $('.bg-daftar', el).innerHTML = rincian.length ? rincian.map(function (r, i) {
+        return '<div class="bg-baris"><span class="bg-no">' + (i + 1) + '</span><div class="bg-nm"><b>' + esc(r.nama) + '</b><small>' + (r.nip ? 'NIP ' + esc(r.nip) : (r.manual ? 'Diketik manual' : '')) + '</small></div>' +
+          '<label class="bg-jml"><span>Rp</span><input inputmode="numeric" data-bg-j="' + i + '" value="' + (r.jumlah ? r.jumlah : '') + '" placeholder="0"></label><button type="button" class="btn-ikon bahaya" data-bg-hapus="' + i + '" title="Hapus">' + ikon('x') + '</button></div>';
+      }).join('') : '<p class="bg-kosong">Belum ada guru dipilih.</p>';
+      segarTotal();
+    };
+    var terapMode = function () { var g = modeGuru(); bg.hidden = !g; fldPen.hidden = g; fldJml.hidden = g; $('[name=jumlah]', el).required = !g; if (g) gambar(); };
+    var tambah = function (o) {
+      if (!o || !o.nama) return;
+      if (rincian.some(function (r) { return r.nama.toLowerCase() === o.nama.toLowerCase(); })) return UI.toast(o.nama + ' sudah ada di daftar.', 'galat');
+      var sama = Number(String($('#bg-sama', el).value).replace(/[^\d]/g, '')) || 0;
+      rincian.push({ nama: o.nama, nip: o.nip || '', jumlah: sama || '', manual: !!o.manual }); q.value = ''; saran.hidden = true; gambar();
+      var inp = $('[data-bg-j="' + (rincian.length - 1) + '"]', el); if (inp && !sama) inp.focus(); else q.focus();
+    };
+    var cocok = function () {
+      var t = q.value.trim().toLowerCase(), dipakai = {}; rincian.forEach(function (r) { dipakai[r.nama.toLowerCase()] = 1; });
+      var h = guru.filter(function (g) { return !dipakai[g.nama.toLowerCase()] && (!t || g.nama.toLowerCase().indexOf(t) >= 0 || (g.nip && g.nip.indexOf(t) >= 0)); }).slice(0, 8);
+      var persis = guru.some(function (g) { return g.nama.toLowerCase() === t; });
+      if (t && !persis) h.push({ nama: q.value.trim(), manual: true });
+      return h;
+    };
+    var tampilSaran = function () {
+      var h = cocok(); pilihSaran = Math.min(pilihSaran, Math.max(0, h.length - 1));
+      saran.innerHTML = h.length ? h.map(function (g, i) { return '<button type="button" class="' + (i === pilihSaran ? 'aktif' : '') + '" data-bg-pilih="' + i + '">' + (g.manual ? ikon('plus') + 'Tambah "<b>' + esc(g.nama) + '</b>" sebagai nama baru' : '<b>' + esc(g.nama) + '</b><small>' + esc(g.sumber || '') + (g.nip ? ' · ' + esc(g.nip) : '') + '</small>') + '</button>'; }).join('') : '<p>Semua nama sudah dipilih.</p>';
+      saran.hidden = false; saran._h = h;
+    };
+    $('[name=kategori_id]', el).addEventListener('change', terapMode);
+    q.addEventListener('focus', tampilSaran);
+    q.addEventListener('input', function () { pilihSaran = 0; tampilSaran(); });
+    q.addEventListener('keydown', function (e) {
+      var h = saran._h || [];
+      if (e.key === 'ArrowDown') { e.preventDefault(); pilihSaran = Math.min(h.length - 1, pilihSaran + 1); tampilSaran(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); pilihSaran = Math.max(0, pilihSaran - 1); tampilSaran(); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (q.value.trim() || h.length) tambah(h[pilihSaran] || { nama: q.value.trim(), manual: true }); }
+      else if (e.key === 'Escape') { saran.hidden = true; e.stopPropagation(); }
+    });
+    q.addEventListener('blur', function () { setTimeout(function () { saran.hidden = true; }, 180); });
+    saran.addEventListener('mousedown', function (e) { var b = e.target.closest('[data-bg-pilih]'); if (!b) return; e.preventDefault(); tambah((saran._h || [])[+b.dataset.bgPilih]); });
+    bg.addEventListener('input', function (e) { var i = e.target.dataset.bgJ; if (i === undefined) return; var v = String(e.target.value).replace(/[^\d]/g, ''); e.target.value = v; rincian[+i].jumlah = v ? Number(v) : ''; segarTotal(); });
+    bg.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.bgHapus !== undefined) { rincian.splice(+b.dataset.bgHapus, 1); gambar(); }
+      else if (b.hasAttribute('data-bg-sama')) { var v = Number(String($('#bg-sama', el).value).replace(/[^\d]/g, '')) || 0; if (!v) return UI.toast('Isi jumlahnya dulu.', 'galat'); if (!rincian.length) return UI.toast('Pilih guru dulu.', 'galat'); rincian.forEach(function (r) { r.jumlah = v; }); gambar(); }
+    });
+    $('#bg-sama', el).addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('[data-bg-sama]', el).click(); } });
+    el._modeGuru = modeGuru;
+    terapMode();
+  },
+  tombol: [{ teks: 'Batal', kelas: 'sekunder', nilai: false }, { teks: ikon('check') + 'Simpan & lihat bukti', kelas: 'utama', aksi: function (el) {
+    var p = Form.baca(el);
+    if (el._modeGuru && el._modeGuru()) {
+      if (!rincian.length) { UI.toast('Pilih minimal satu guru.', 'galat'); return false; }
+      var kosong = rincian.filter(function (r) { return !(Number(r.jumlah) > 0); })[0];
+      if (kosong) { UI.toast('Isi jumlah untuk ' + kosong.nama + '.', 'galat'); return false; }
+      p.rincian = rincian.map(function (r) { return { nama: r.nama, nip: r.nip, jumlah: Number(r.jumlah) }; });
+      p.jumlah = rincian.reduce(function (a, r) { return a + Number(r.jumlah); }, 0); p.penerima = '';
+    }
+    return simpanLalu('keluar.simpan', p, 'pengeluaran', [['trx.list', { dari: awalBulan(), sampai: hariIniISO() }], ['config.get', {}]]).then(function (x) { UI.toast('Pengeluaran ' + x.no_bukti + ' tersimpan.'); Router.muatUlang(); setTimeout(function () { BuktiKeluar.tampil(x); }, 200); return true; });
   } }] });
 }
 function kelolaKategori() {
   var isi = function (daftar) {
     return '<div class="baris-input"><input id="kat-baru" placeholder="Nama kategori baru, mis. Fotokopi" maxlength="60"><button class="btn utama" data-kat-tambah>' + ikon('plus') + 'Tambah</button></div>' +
-      (daftar.length ? '<div class="tabel-wrap"><table class="tabel"><thead><tr><th>Kategori</th><th>Dipakai</th><th class="angka">Total</th><th class="aksi"></th></tr></thead><tbody>' + daftar.map(function (k) {
-        return '<tr class="' + (k.aktif ? '' : 'batal') + '"><td><b>' + esc(k.nama) + '</b>' + (k.aktif ? '' : ' ' + UI.lencana('Nonaktif', 'abu')) + '</td><td>' + k.dipakai + 'x</td><td class="angka">' + Fmt.rp(k.jumlah) + '</td>' +
+      (daftar.length ? '<div class="tabel-wrap"><table class="tabel"><thead><tr><th>Kategori</th><th title="Saat dipilih, muncul isian pilih guru">Melibatkan guru</th><th>Dipakai</th><th class="angka">Total</th><th class="aksi"></th></tr></thead><tbody>' + daftar.map(function (k) {
+        return '<tr class="' + (k.aktif ? '' : 'batal') + '"><td><b>' + esc(k.nama) + '</b>' + (k.aktif ? '' : ' ' + UI.lencana('Nonaktif', 'abu')) + '</td><td><label class="sakelar-kecil"><input type="checkbox" data-kat-guru="' + k.id + '"' + (k.guru ? ' checked' : '') + '> <span>' + (k.guru ? 'Ya' : 'Tidak') + '</span></label></td><td>' + k.dipakai + 'x</td><td class="angka">' + Fmt.rp(k.jumlah) + '</td>' +
           '<td class="aksi"><button class="btn-ikon" data-kat-ubah="' + k.id + '" title="Ganti nama">' + ikon('edit') + '</button><button class="btn-ikon" data-kat-aktif="' + k.id + '" title="' + (k.aktif ? 'Nonaktifkan' : 'Aktifkan') + '">' + ikon(k.aktif ? 'eye' : 'refresh') + '</button>' +
           (k.dipakai ? '' : '<button class="btn-ikon bahaya" data-kat-hapus="' + k.id + '" title="Hapus">' + ikon('trash') + '</button>') + '</td></tr>';
       }).join('') + '</tbody></table></div>' : UI.kosong('Belum ada kategori', 'Tambah sendiri atau klik "Isi kategori bawaan".', 'tag')) +
       '<div class="aksi-form"><button class="btn sekunder" data-kat-bawaan>' + ikon('refresh') + 'Isi kategori bawaan</button></div>' +
-      '<p class="redup kecil">Kategori yang sudah dipakai tidak bisa dihapus, cukup dinonaktifkan agar riwayat tetap utuh.</p>';
+      '<p class="redup kecil">"Melibatkan guru" aktif: saat mencatat pengeluaran muncul isian pilih guru (bisa banyak, jumlah per guru) dan buktinya berupa daftar tanda terima. Kategori yang sudah dipakai tidak bisa dihapus, cukup dinonaktifkan.</p>';
   };
   var daftar = [];
   var muat = function (el) { return Q('keluar.kategori.list', {}, { paksa: true }).then(function (d) { daftar = d; $('.modal-isi', el.closest('.modal')).innerHTML = isi(d); }); };
@@ -386,18 +473,23 @@ function kelolaKategori() {
         else if (b.hasAttribute('data-kat-bawaan')) jalan = kerja('keluar.kategori.bawaan', {}, 'Kategori bawaan ditambahkan.');
         if (jalan) { b.disabled = true; b.classList.add('memuat'); jalan.then(function () { return muat(el); }, function (er) { b.disabled = false; b.classList.remove('memuat'); UI.galat(er); }); }
       });
+      el.addEventListener('change', function (e) {
+        var c = e.target.closest('[data-kat-guru]'); if (!c) return;
+        var k = daftar.filter(function (x) { return x.id === c.dataset.katGuru; })[0]; c.disabled = true;
+        kerja('keluar.kategori.simpan', { id: k.id, nama: k.nama, aktif: k.aktif, guru: c.checked }, c.checked ? k.nama + ': isian pilih guru aktif.' : k.nama + ': isian pilih guru dimatikan.').then(function () { return muat(el); }, function (er) { c.disabled = false; c.checked = !c.checked; UI.galat(er); });
+      });
       el.addEventListener('keydown', function (e) { if (e.target.id === 'kat-baru' && e.key === 'Enter') { e.preventDefault(); var t = $('[data-kat-tambah]', el); if (t) t.click(); } });
     } }).then(function () { Router.muatUlang(); });
 }
 Router.daftar('pengeluaran', {
   judul: 'Pengeluaran', kerangka: 'tabel',
-  muat: function (st) { return [['keluar.list', { dari: st.dari || awalBulan(), sampai: st.sampai || hariIniISO(), kategori_id: st.kat || '' }], ['keluar.kategori.list', {}]]; },
+  muat: function (st) { return [['keluar.list', { dari: st.dari || awalBulan(), sampai: st.sampai || hariIniISO(), kategori_id: st.kat || '' }], ['keluar.kategori.list', {}], ['keluar.guru.list', {}]]; },
   render: function (ctx) {
     var st = ctx.st, m = this.muat(st);
     return Promise.all(m.map(function (x) { return Q(x[0], x[1]); })).then(function (h) {
       if (ctx.basi()) return;
-      var d = h[0], kat = h[1], q = (st.q || '').toLowerCase();
-      var baris = d.baris.filter(function (x) { return !q || (x.no_bukti + ' ' + x.uraian + ' ' + x.penerima + ' ' + x.kategori).toLowerCase().indexOf(q) >= 0; });
+      var d = h[0], kat = h[1], guru = h[2] || [], q = (st.q || '').toLowerCase();
+      var baris = d.baris.filter(function (x) { return !q || (x.no_bukti + ' ' + x.uraian + ' ' + x.penerima + ' ' + x.kategori + ' ' + x.rincian.map(function (r) { return r.nama; }).join(' ')).toLowerCase().indexOf(q) >= 0; });
       var namaKat = (kat.filter(function (k) { return k.id === d.kategori_id; })[0] || {}).nama;
       var perK = Object.keys(d.perKategori).map(function (k) { return [k, d.perKategori[k]]; }).sort(function (a, b) { return b[1] - a[1]; }), maks = perK.length ? perK[0][1] : 1;
       var h0 = '<div class="bilah-alat"><div class="kiri"><label class="fld-inline">Dari <input type="date" id="f-dari" value="' + esc(d.dari) + '"></label><label class="fld-inline">s.d. <input type="date" id="f-sampai" value="' + esc(d.sampai) + '"></label>' +
@@ -412,7 +504,7 @@ Router.daftar('pengeluaran', {
       h0 += '<div class="grid-keluar"><div class="kartu">' + tabel([{ judul: 'Tanggal' }, { judul: 'No. bukti' }, { judul: 'Kategori' }, { judul: 'Uraian' }, { judul: 'Jumlah', kelas: 'angka' }, { judul: '', kelas: 'aksi' }],
         baris.map(function (x) {
           return '<tr class="' + (x.batal ? 'batal' : '') + '"><td class="nowrap">' + esc(Fmt.tglPendek(x.tanggal)) + '</td><td class="nowrap">' + esc(x.no_bukti) + (x.batal ? ' ' + UI.lencana('Batal', 'merah') : '') + '</td><td>' + esc(x.kategori) + '</td>' +
-            '<td><b>' + esc(x.uraian) + '</b>' + '<small class="blok">' + (x.penerima ? 'Kepada: ' + esc(x.penerima) + ' · ' : '') + esc(x.metode) + '</small>' + (x.batal ? '<small class="blok teks-merah">' + esc(x.batal_alasan) + '</small>' : '') + '</td><td class="angka nowrap">' + Fmt.rp(x.jumlah) + '</td>' +
+            '<td><b>' + esc(x.uraian) + '</b>' + '<small class="blok">' + (x.rincian.length > 1 ? 'Kepada: ' + esc(x.rincian.slice(0, 3).map(function (r) { return r.nama; }).join(', ')) + (x.rincian.length > 3 ? ' +' + (x.rincian.length - 3) + ' lainnya' : '') + ' · ' : x.penerima ? 'Kepada: ' + esc(x.penerima) + ' · ' : '') + esc(x.metode) + '</small>' + (x.batal ? '<small class="blok teks-merah">' + esc(x.batal_alasan) + '</small>' : '') + '</td><td class="angka nowrap">' + Fmt.rp(x.jumlah) + '</td>' +
             '<td class="aksi"><button class="btn-ikon" data-bukti="' + x.id + '" title="Cetak bukti">' + ikon('print') + '</button>' + (x.batal ? '' : '<button class="btn-ikon bahaya" data-batal="' + x.id + '" title="Batalkan">' + ikon('x') + '</button>') + '</td></tr>';
         }), 'Tidak ada pengeluaran pada rentang ini') + '</div>' +
         '<div class="kartu"><div class="kartu-kepala"><h3>Per kategori</h3></div>' + (perK.length ? '<div class="batang-kat">' + perK.map(function (p) { return '<div><div class="bk-atas"><span>' + esc(p[0]) + '</span><b>' + Fmt.rp(p[1]) + '</b></div><div class="progres-mini"><i style="width:' + Math.max(3, Math.round(p[1] / maks * 100)) + '%"></i></div></div>'; }).join('') + '</div>' : '<p class="redup">Belum ada.</p>') + '</div></div>';
@@ -422,7 +514,7 @@ Router.daftar('pengeluaran', {
       ctx.on('change', '#f-kat', function (e, s) { st.kat = s.value; Router.muatUlang(); });
       ctx.on('click', '[data-cepat]', function (e, b) { rentangCepat(st, b.dataset.cepat); Router.muatUlang(); });
       ctx.on('input', '#q', debounce(function () { st.q = $('#q', ctx.el).value; Router.muatUlang(); }, 250));
-      ctx.on('click', '[data-tambah]', function () { formKeluar(kat); });
+      ctx.on('click', '[data-tambah]', function () { formKeluar(kat, guru); });
       ctx.on('click', '[data-kategori]', function () { kelolaKategori(); });
       ctx.on('click', '[data-bawaan]', function (e) { e.preventDefault(); simpanLalu('keluar.kategori.bawaan', {}, 'pengeluaran').then(function (r) { UI.toast(r.jumlah + ' kategori ditambahkan.'); Router.muatUlang(); }, UI.galat); });
       var cari = function (id) { return d.baris.filter(function (x) { return x.id === id; })[0]; };
@@ -431,7 +523,8 @@ Router.daftar('pengeluaran', {
       ctx.on('click', '[data-excel]', function () {
         Lib.unduhExcel('Pengeluaran ' + d.dari + ' sd ' + d.sampai + '.xlsx', [{ nama: 'Pengeluaran', lebar: [12, 18, 22, 50, 26, 10, 14, 10], baris: d.baris.map(function (x) {
           return { Tanggal: x.tanggal, 'No Bukti': x.no_bukti, Kategori: x.kategori, Uraian: x.uraian, Penerima: x.penerima, Metode: x.metode, Jumlah: x.jumlah, Status: x.batal ? 'Batal' : 'Sah' };
-        }) }, { nama: 'Per Kategori', baris: perK.map(function (p) { return { Kategori: p[0], Jumlah: p[1] }; }) }]).catch(UI.galat);
+        }) }, { nama: 'Per Kategori', baris: perK.map(function (p) { return { Kategori: p[0], Jumlah: p[1] }; }) },
+          { nama: 'Rincian Guru', lebar: [18, 12, 22, 34, 22, 14], baris: [].concat.apply([], d.baris.filter(function (x) { return !x.batal; }).map(function (x) { return x.rincian.map(function (r) { return { 'No Bukti': x.no_bukti, Tanggal: x.tanggal, Kategori: x.kategori, Nama: r.nama, NIP: r.nip, Jumlah: r.jumlah }; }); })) }].filter(function (l) { return l.baris.length || l.nama !== 'Rincian Guru'; })).catch(UI.galat);
       });
       ctx.on('click', '[data-cetak]', function () {
         Q('config.get', {}).then(function (c) {

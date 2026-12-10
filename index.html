@@ -10,27 +10,27 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fira+Code:wght@400;600&display=swap">
-<link rel="stylesheet" href="css/app.css?v=2.4.0">
+<link rel="stylesheet" href="css/app.css?v=2.4.1">
 </head>
 <body class="mode-login">
 <div id="app"><div class="memuat-awal"><div class="logo-aksara">A</div><p>Memuat AKSARA…</p></div></div>
 <noscript><p style="padding:24px">AKSARA membutuhkan JavaScript. Aktifkan JavaScript di peramban Anda.</p></noscript>
 <script src="js/config.js?v=1.0.0"></script>
-<script src="js/core.js?v=2.4.0"></script>
-<script src="js/hal-inti.js?v=2.4.0"></script>
-<script src="js/hal-siswa.js?v=2.4.0"></script>
-<script src="js/hal-keuangan.js?v=2.4.0"></script>
-<script src="js/hal-perpus.js?v=2.4.0"></script>
-<script src="js/hal-migrasi.js?v=2.4.0"></script>
-<script src="js/hal-rapor.js?v=2.4.0"></script>
-<script src="js/struk.js?v=2.4.0"></script>
-<script src="js/kuitansi-pdf.js?v=2.4.0"></script>
+<script src="js/core.js?v=2.4.1"></script>
+<script src="js/hal-inti.js?v=2.4.1"></script>
+<script src="js/hal-siswa.js?v=2.4.1"></script>
+<script src="js/hal-keuangan.js?v=2.4.1"></script>
+<script src="js/hal-perpus.js?v=2.4.1"></script>
+<script src="js/hal-migrasi.js?v=2.4.1"></script>
+<script src="js/hal-rapor.js?v=2.4.1"></script>
+<script src="js/struk.js?v=2.4.1"></script>
+<script src="js/kuitansi-pdf.js?v=2.4.1"></script>
 <script>
 (function () {
   function mulai() { try { mulaiAKSARA(); } catch (e) { document.getElementById('app').innerHTML = '<p style="padding:24px">Gagal memulai: ' + esc(e.message) + '</p>'; } }
   if (!DEMO) return mulai();
   /* Mode demo: muat logika bersama + adaptor peramban hanya saat dibutuhkan */
-  var berkas = ['js/logika-inti.js?v=2.4.0', 'js/logika-siswa.js?v=2.4.0', 'js/logika-keuangan.js?v=2.4.0', 'js/logika-perpus.js?v=2.4.0', 'js/logika-migrasi.js?v=2.4.0', 'js/logika-rapor.js?v=2.4.0', 'js/demo.js?v=2.4.0'], i = 0;
+  var berkas = ['js/logika-inti.js?v=2.4.1', 'js/logika-siswa.js?v=2.4.1', 'js/logika-keuangan.js?v=2.4.1', 'js/logika-perpus.js?v=2.4.1', 'js/logika-migrasi.js?v=2.4.1', 'js/logika-rapor.js?v=2.4.1', 'js/demo.js?v=2.4.1'], i = 0;
   (function berikut() {
     if (i >= berkas.length) {
       var lat = /[?&]lat=(\d+)/.exec(location.search); if (lat) Demo.LATENSI = +lat[1];

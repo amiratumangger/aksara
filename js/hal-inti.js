@@ -385,7 +385,7 @@ Router.daftar('pengguna', {
       var st = ctx.st;
       ctx.el.innerHTML =
         '<div class="bilah-alat"><div class="cari">' + ikon('search') + '<input id="cari-user" placeholder="Cari nama atau username" value="' + esc(st.q || '') + '"></div>' +
-        '<div class="kanan"><button class="btn utama" data-tambah>' + ikon('plus') + 'Tambah pengguna</button></div></div>' +
+        '<div class="kanan"><button class="btn sekunder" data-impor>' + ikon('upload') + 'Impor Excel</button><button class="btn utama" data-tambah>' + ikon('plus') + 'Tambah pengguna</button></div></div>' +
         '<div class="kartu"><div class="kartu-kepala"><h3>' + list.length + ' akun</h3><small class="redup">Sandi tidak pernah ditampilkan. Sandi awal hanya muncul sekali saat dibuat atau direset.</small></div>' +
         tabel([{ judul: 'Nama' }, { judul: 'Username' }, { judul: 'Peran' }, { judul: 'Status' }, { judul: 'Masuk terakhir' }, { judul: '', kelas: 'aksi' }],
           list.map(function (u) {
@@ -404,6 +404,7 @@ Router.daftar('pengguna', {
       saring();
       ctx.on('input', '#cari-user', function (e, i) { st.q = i.value; saring(); });
       ctx.on('click', '[data-tambah]', function () { formPengguna(null); });
+      ctx.on('click', '[data-impor]', function () { imporPengguna(list); });
       ctx.on('click', '[data-ubah]', function (e, b) { formPengguna(cari(b.dataset.ubah)); });
       ctx.on('click', '[data-reset]', function (e, b) {
         var u = cari(b.dataset.reset);
@@ -422,6 +423,55 @@ Router.daftar('pengguna', {
     });
   }
 });
+/* Impor pengguna: template (berisi akun yang ada) → pratinjau diperiksa server → simpan → daftar sandi awal */
+var KOLOM_PENGGUNA = ['username', 'nama', 'nip', 'peran', 'rombel', 'hp', 'sandi'];
+var PETUNJUK_PENGGUNA = {
+  username: [1, 'Huruf kecil, angka, titik, garis (3–30 karakter). Username yang sudah ada akan DIPERBARUI, sandinya tidak diubah.'],
+  nama: [1, 'Nama lengkap beserta gelar.'],
+  nip: [0, 'NIP (tulis sebagai teks). Boleh kosong.'],
+  peran: [1, 'Salah satu: Administrator, Operator TU, Bendahara, Pustakawan, Wali Kelas, Guru Mapel.'],
+  rombel: [0, 'Wajib untuk Wali Kelas, isi nama rombel persis seperti di AKSARA, mis. X-E1.'],
+  hp: [0, 'Nomor HP/WA, boleh kosong.'],
+  sandi: [0, 'Khusus akun baru. Kosongkan agar dibuat acak (min. 8 karakter, huruf + angka). Semua akun baru wajib ganti sandi saat login pertama.']
+};
+function imporPengguna(list) {
+  var lencana = function (s) { return s === 'baru' ? UI.lencana('Baru', 'hijau') : s === 'ubah' ? UI.lencana('Diperbarui', 'abu') : UI.lencana('Gagal', 'merah'); };
+  return Impor.buka({
+    judul: 'Impor Pengguna',
+    ket: 'Template berisi ' + list.length + ' akun yang sudah ada (tanpa sandi). Tambahkan baris untuk akun baru, atau ubah nama/peran/rombel akun lama.',
+    unduhTemplat: function () {
+      return Impor.templat('Template Pengguna AKSARA.xlsx', 'Pengguna', KOLOM_PENGGUNA, PETUNJUK_PENGGUNA,
+        [{ username: 'guru.maria', nama: 'Maria Goreti Kewa, S.Pd.', nip: '198705122010012003', peran: 'Guru Mapel', rombel: '', hp: '081234567890', sandi: '' },
+         { username: 'wali.xe1', nama: 'Yohanes Boli Ama, S.Pd.', nip: '', peran: 'Wali Kelas', rombel: 'X-E1', hp: '', sandi: 'Rahasia2026' }],
+        list.map(function (u) { return { username: u.username, nama: u.nama, nip: u.nip || '', peran: CC_PERAN(u.peran), rombel: u.peran === 'walikelas' ? namaRombel(u.rombel_id) : '', hp: u.hp || '', sandi: '' }; }));
+    },
+    olah: function (aoa) {
+      var baris = Impor.keObjek(aoa).baris.map(function (x) { var o = {}; Object.keys(x).forEach(function (k) { o[k.trim().toLowerCase().replace(/\s+/g, '_')] = String(x[k]).trim(); }); return o; });
+      if (!baris.length || baris[0].username === undefined) throw new Error('Kolom "username" tidak ditemukan. Gunakan template dari tombol Unduh template Excel.');
+      baris = baris.filter(function (b) { return b.username || b.nama; }).map(function (b) { var o = {}; KOLOM_PENGGUNA.forEach(function (k) { o[k] = b[k] || ''; }); return o; });
+      return T('user.impor', { baris: baris, cek: true }).then(function (c) {
+        var html = '<div class="ringkas-impor"><b>' + c.baris.length + ' baris</b><span>' + UI.lencana(c.tambah + ' baru', 'hijau') + ' ' + UI.lencana(c.ubah + ' diperbarui', 'abu') + (c.gagal ? ' ' + UI.lencana(c.gagal + ' gagal (dilewati)', 'merah') : '') + '</span></div>' +
+          tabel([{ judul: 'Baris' }, { judul: 'Username' }, { judul: 'Nama' }, { judul: 'Peran' }, { judul: 'Status' }], c.baris.map(function (r) {
+            return '<tr><td class="redup">' + r.baris + '</td><td><code>' + esc(r.username || '-') + '</code></td><td>' + esc(r.nama || '-') + '</td><td>' + esc(r.peran ? CC_PERAN(r.peran) : '-') + (r.rombel ? '<small class="blok">' + esc(r.rombel) + '</small>' : '') + '</td><td>' + lencana(r.status) + (r.alasan ? '<small class="blok teks-merah">' + esc(r.alasan) + '</small>' : '') + '</td></tr>';
+          })) + '<p class="redup kecil">Akun baru tanpa sandi akan dibuat sandi acak. Daftar sandi awal muncul setelah impor dan bisa diunduh.</p>';
+        return { html: html, jumlah: c.tambah + c.ubah, kirim: function () {
+          return simpanLalu('user.impor', { baris: baris }, 'pengguna').then(function (r) {
+            if (r.sandi.length) setTimeout(function () { tampilSandiImpor(r.sandi); }, 150);
+            Router.muatUlang();
+            return 'Impor pengguna selesai: ' + r.tambah + ' baru, ' + r.ubah + ' diperbarui' + (r.gagal ? ', ' + r.gagal + ' dilewati.' : '.');
+          });
+        } };
+      });
+    }
+  });
+}
+function tampilSandiImpor(daftar) {
+  var unduh = function () { return Lib.unduhExcel('Sandi awal pengguna AKSARA.xlsx', [{ nama: 'Sandi awal', lebar: [18, 32, 14, 16], baris: daftar.map(function (x) { return { Username: x.username, Nama: x.nama, Peran: x.peran, 'Sandi awal': x.sandi }; }) }]).catch(UI.galat); };
+  return UI.modal({ judul: 'Sandi awal ' + daftar.length + ' akun baru', lebar: 'lebar',
+    isi: '<div class="pita-peringatan dalam">' + ikon('info') + '<span>Daftar ini <b>hanya tampil sekali</b>. Unduh atau catat sekarang, lalu bagikan ke masing-masing pengguna. Semua wajib mengganti sandi saat login pertama.</span></div>' +
+      tabel([{ judul: 'Username' }, { judul: 'Nama' }, { judul: 'Peran' }, { judul: 'Sandi awal' }], daftar.map(function (x) { return '<tr><td><code>' + esc(x.username) + '</code></td><td>' + esc(x.nama) + '</td><td>' + esc(x.peran) + '</td><td><code class="sandi-awal">' + esc(x.sandi) + '</code></td></tr>'; })),
+    tombol: [{ teks: ikon('download') + 'Unduh Excel', kelas: 'sekunder', aksi: function () { unduh(); return false; } }, { teks: 'Selesai', kelas: 'utama', nilai: true }] });
+}
 function CC_PERAN(p) { var o = PERAN_OPSI.filter(function (x) { return x[0] === p; })[0]; return o ? o[1] : p; }
 function formPengguna(u) {
   var v = u ? Object.assign({}, u) : { peran: 'operator', aktif: true };

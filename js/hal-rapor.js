@@ -378,8 +378,8 @@ var Kokur = {
     return '<div class="form-judul">Kokurikuler</div><label class="fld penuh"><textarea name="kokurikuler" id="f-kokur" rows="4" maxlength="1000" placeholder="Deskripsi capaian kokurikuler siswa.">' + esc(b.kokurikuler || '') + '</textarea><small>Maks. 1000 karakter, tercetak di kotak Kokurikuler rapor.</small></label>' +
       '<details class="bantu-kokur penuh"><summary>' + ikon('bulb') + 'Bantu susun kalimat dari dimensi profil lulusan</summary><div class="bk-isi">' +
       '<label class="fld"><span>Kegiatan / tema kokurikuler</span><input id="kk-keg" value="' + esc(keg) + '" placeholder="Mis. projek Gaya Hidup Berkelanjutan"></label>' +
-      '<div class="chip-pilih">' + Kokur.DIMENSI.map(function (x, i) { return '<label><input type="checkbox" value="' + i + '" data-dim> ' + esc(x) + '</label>'; }).join('') + '</div>' +
-      '<div class="baris-input"><select id="kk-cap">' + Kokur.CAPAIAN.map(function (c, i) { return '<option value="' + i + '">' + c[0].charAt(0).toUpperCase() + c[0].slice(1) + '</option>'; }).join('') + '</select><button type="button" class="btn sekunder" data-kk-buat>' + ikon('plus') + 'Tambahkan kalimat</button></div></div></details>';
+      '<div class="bk-lbl">Dimensi yang menonjol (boleh lebih dari satu)</div><div class="chip-pilih">' + Kokur.DIMENSI.map(function (x, i) { return '<label><input type="checkbox" value="' + i + '" data-dim><span>' + esc(x.replace(' terhadap Tuhan YME', '')) + '</span></label>'; }).join('') + '</div>' +
+      '<div class="bk-lbl">Tingkat perkembangan</div><div class="bk-aksi"><select id="kk-cap">' + Kokur.CAPAIAN.map(function (c, i) { return '<option value="' + i + '">' + c[0].charAt(0).toUpperCase() + c[0].slice(1) + '</option>'; }).join('') + '</select><button type="button" class="btn sekunder" data-kk-buat>' + ikon('plus') + 'Tambahkan kalimat</button></div></div></details>';
   },
   pasang: function (el, b) {
     el.addEventListener('click', function (e) {

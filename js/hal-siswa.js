@@ -599,14 +599,7 @@ var CetakSiswa = {
     '.dua-bi{display:flex;gap:2mm;margin-top:1.5mm}.dua-bi>table{flex:1}.sub-k{border:1px solid #64748b;background:#eef2f7;font-weight:700;padding:1mm 2mm;margin-top:2mm;font-size:9pt}' +
     '.kep{border:1px solid #64748b;background:#eef2f7;padding:2mm;margin-top:2mm;font-weight:600;font-size:9pt}.kep u{font-weight:800;color:#1e293b}' +
     '.ttd-bi{display:flex;justify-content:space-around;margin-top:4mm;font-size:9pt;text-align:center;page-break-inside:avoid}.ttd-bi .rg{height:16mm}.ttd-bi .nm{font-weight:800;text-decoration:underline}.ttd-bi .jb{font-weight:700;color:#334155}',
-  kopInduk: function (s) {
-    if (s.gambar_kop) return '<div class="kop-bi"><img src="' + esc(s.gambar_kop) + '" style="width:100%;max-height:34mm;object-fit:contain" alt=""></div>';
-    var alamat = [s.alamat, s.desa && ('Kel. ' + s.desa), s.kecamatan && ('Kec. ' + String(s.kecamatan).replace(/^Kec(amatan|\.)\s*/i, '')), s.kota].filter(Boolean).join(', ');
-    var kontak = [s.telepon && ('Telp: ' + s.telepon), s.email && ('Email: ' + s.email)].filter(Boolean).join(' &nbsp;|&nbsp; ');
-    return '<div class="kop-bi"><div class="lg">' + (s.logo ? '<img src="' + esc(s.logo) + '" alt="">' : '') + '</div><div class="tx">' + (s.kop1 ? '<div class="t1">' + esc(s.kop1) + '</div>' : '') +
-      '<div class="t2">' + esc(s.nama) + '</div><div class="t3">' + esc(alamat) + '</div>' + (kontak ? '<div class="t3">' + kontak.replace(/Telp: ([^&]+)/, function (m, t) { return 'Telp: ' + esc(t); }).replace(/Email: (.+)$/, function (m, e) { return 'Email: ' + esc(e); }) + '</div>' : '') + '</div>' +
-      '<div class="lg">' + (s.logo_pemda ? '<img src="' + esc(s.logo_pemda) + '" alt="">' : '') + '</div></div>';
-  },
+  kopInduk: function (s) { return Cetak.kop(s); },
   induk: function (s, d) {
     var r = d.rombel, mapel = r.mapel;
     var hal = d.siswa.map(function (x) {

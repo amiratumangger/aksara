@@ -4,7 +4,7 @@
    ========================================================================== */
 var CFG = window.CONFIG || {};
 var DEMO = !CFG.GAS_API_URL;
-var VERSI_FE = '2.4.0';
+var VERSI_FE = '2.4.1';
 
 /* ---------- Utilitas ---------- */
 function $(s, el) { return (el || document).querySelector(s); }
@@ -244,8 +244,10 @@ var Sesi = {
       return boot.data;
     });
   },
-  keluar: function () { Sesi.hapus(); Shell.layarLogin(); },
-  berakhir: function (pesan) { if (!API.token) return; Sesi.hapus(); Shell.layarLogin(); UI.toast(pesan || 'Sesi berakhir. Silakan masuk lagi.', 'galat'); }
+  /* keluar / sesi habis: alamat kembali ke halaman login awal, filter halaman dikosongkan -> pengguna berikutnya mulai dari Dasbor */
+  bersihAlamat: function () { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } Object.keys(HST).forEach(function (k) { delete HST[k]; }); },
+  keluar: function () { Sesi.hapus(); Sesi.bersihAlamat(); Shell.layarLogin(); },
+  berakhir: function (pesan) { if (!API.token) return; Sesi.hapus(); Sesi.bersihAlamat(); Shell.layarLogin(); UI.toast(pesan || 'Sesi berakhir. Silakan masuk lagi.', 'galat'); }
 };
 
 /* ---------- Router instan ---------- */
@@ -486,13 +488,16 @@ var Lib = {
 
 /* ---------- Cetak: kop surat bersama untuk semua dokumen ---------- */
 var Cetak = {
+  /* Kop resmi: logo Pemda di kiri, logo sekolah di kanan, 3 baris tebal (serif), alamat & kontak miring, garis ganda */
   kop: function (s) {
     if (s.gambar_kop) return '<div class="kop"><img class="kop-gambar" src="' + esc(s.gambar_kop) + '" alt="Kop surat"></div>';
-    var alamat = [s.alamat, s.desa && ('Kel. ' + s.desa), s.kecamatan && ('Kec. ' + s.kecamatan), s.kota, s.kode_pos].filter(Boolean).join(', ');
-    var kontak = [s.npsn && ('NPSN: ' + s.npsn), s.telepon && ('Telp: ' + s.telepon), s.email && ('Email: ' + s.email), s.website].filter(Boolean).join(' | ');
-    return '<div class="kop"><div class="kop-logo">' + (s.logo ? '<img src="' + esc(s.logo) + '" alt="">' : '') + '</div><div class="kop-teks">' +
+    var bersih = function (v, re) { return String(v || '').replace(re, '').trim(); };
+    var alamat = [s.alamat, s.kecamatan && ('Kec. ' + bersih(s.kecamatan, /^Kec(amatan|\.)\s*/i)), s.kota && ('Kab. ' + bersih(s.kota, /^Kab(upaten|\.)\s*/i)), s.provinsi && ('Prov. ' + bersih(s.provinsi, /^Prov(insi|\.)\s*/i))].filter(Boolean).join(' - ') + (s.kode_pos ? ' ' + s.kode_pos : '');
+    var kontak = [s.telepon && ('Telp. ' + esc(s.telepon)), s.email && ('e-mail: <u>' + esc(s.email) + '</u>'), s.website && ('website: <u>' + esc(s.website) + '</u>')].filter(Boolean).join(' &ndash; ');
+    var logo = function (src) { return '<div class="kop-logo">' + (src ? '<img src="' + esc(src) + '" alt="">' : '') + '</div>'; };
+    return '<div class="kop">' + logo(s.logo_pemda) + '<div class="kop-teks">' +
       (s.kop1 ? '<div class="k1">' + esc(s.kop1) + '</div>' : '') + (s.kop2 ? '<div class="k1">' + esc(s.kop2) + '</div>' : '') +
-      '<div class="k2">' + esc(s.nama) + '</div><div class="k3">' + esc(alamat) + '</div><div class="k3">' + esc(kontak) + '</div></div><div class="kop-logo"></div></div>';
+      '<div class="k2">' + esc(s.nama) + '</div>' + (alamat ? '<div class="k3">' + esc(alamat) + '</div>' : '') + (kontak ? '<div class="k3">' + kontak + '</div>' : '') + '</div>' + logo(s.logo) + '</div>';
   },
   ttd: function (s, kiri) {
     var kanan = '<div class="ttd-blok"><div>' + esc(s.tempat_cetak || s.kota || '') + ', ' + esc(s.tanggal_cetak || Fmt.hariIni()) + '</div><div>' + esc(s.kepsek_jabatan || 'Kepala Sekolah') + '</div><div class="ttd-ruang"></div><div class="ttd-nama">' + esc(s.kepsek_nama) + '</div><div>NIP. ' + esc(s.kepsek_nip || '-') + '</div></div>';
@@ -511,8 +516,8 @@ var Cetak = {
   },
   css: function (mendatar) {
     return '@page{size:A4 ' + (mendatar ? 'landscape' : 'portrait') + ';margin:14mm 12mm}body{font-family:"Times New Roman",serif;font-size:11pt;color:#000}' +
-      '.kop{display:flex;align-items:center;gap:12px;border-bottom:3px double #000;padding-bottom:8px;margin-bottom:14px}.kop-logo{width:70px;height:70px}.kop-logo img{width:70px;height:70px;object-fit:contain}.kop-gambar{width:100%;max-height:140px;object-fit:contain}' +
-      '.kop-teks{flex:1;text-align:center}.k1{font-size:12pt;font-weight:bold}.k2{font-size:15pt;font-weight:bold}.k3{font-size:9.5pt}h1,h2{text-align:center;margin:6px 0}h1{font-size:13pt}h2{font-size:11pt;font-weight:normal}' +
+      '.kop{display:flex;align-items:center;gap:12px;border-bottom:4px double #000;padding-bottom:6px;margin-bottom:14px;font-family:"Times New Roman",Times,serif;color:#000}.kop-logo{width:78px;height:78px;flex:none}.kop-logo img{width:78px;height:78px;object-fit:contain}.kop-gambar{width:100%;max-height:140px;object-fit:contain}' +
+      '.kop-teks{flex:1;text-align:center;line-height:1.2}.kop .k1{font-size:13.5pt;font-weight:bold;text-transform:uppercase}.kop .k2{font-size:13.5pt;font-weight:bold;text-transform:uppercase}.kop .k3{font-size:10pt;font-style:italic;margin-top:1px}.kop .k3 u{color:#1d4ed8}h1,h2{text-align:center;margin:6px 0}h1{font-size:13pt}h2{font-size:11pt;font-weight:normal}' +
       'table{width:100%;border-collapse:collapse;margin:8px 0}th,td{border:1px solid #000;padding:3px 5px;font-size:9.5pt;vertical-align:top}th{background:#eee}.tanpa-garis td{border:0;padding:2px 4px}' +
       '.ttd{display:flex;justify-content:space-between;margin-top:24px;page-break-inside:avoid}.ttd-blok{text-align:center;min-width:220px}.ttd-ruang{height:64px}.ttd-nama{font-weight:bold;text-decoration:underline}.hal{page-break-after:always}.hal:last-child{page-break-after:auto}.tengah{text-align:center}.kanan{text-align:right}';
   }
@@ -534,7 +539,7 @@ var Shell = {
       '<form id="form-login" autocomplete="on">' +
       '<label class="fld"><span>Nama pengguna</span><input name="username" autocomplete="username" required autofocus value="' + esc(ingat) + '" placeholder="mis. operator"></label>' +
       '<label class="fld"><span>Kata sandi</span><div class="sandi-wrap"><input name="password" type="password" autocomplete="current-password" required placeholder="••••••••"><button type="button" class="btn-ikon" data-lihat aria-label="Tampilkan sandi">' + ikon('eye') + '</button></div></label>' +
-      '<label class="cek-baris kecil"><input type="checkbox" id="ingat-user"' + (ingat ? ' checked' : '') + '> Ingat nama pengguna</label>' +
+      '<div class="baris-ingat"><label class="cek-baris"><input type="checkbox" id="ingat-user"' + (ingat ? ' checked' : '') + '> <span>Ingat nama pengguna</span></label><span class="lupa-sandi">Lupa sandi? Hubungi admin</span></div>' +
       '<button class="btn utama penuh besar" type="submit">Masuk ke Aplikasi ' + ikon('chevron') + '</button><p class="login-galat" role="alert"></p></form>' +
       '<div class="info-akses">' + ikon('shield') + '<div><b>Akses Staf Terpadu</b><small>Admin, operator TU, guru, wali kelas, bendahara, dan pustakawan masuk dari halaman yang sama. Menu menyesuaikan peran.</small></div></div>' +
       (DEMO ? '<div class="catatan-demo">' + ikon('info') + '<div><b>Mode demo.</b> Data tersimpan di peramban ini saja. Masuk dengan <code>admin</code> / <code>admin123</code>. Coba juga peran lain: <code>operator</code> / <code>operator123</code>, <code>wali</code> / <code>wali1234</code>, <code>guru</code> / <code>guru1234</code>, <code>bendahara</code> / <code>bendahara123</code>, <code>pustakawan</code> / <code>pustaka123</code>.</div></div>' : '') +

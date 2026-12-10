@@ -7,7 +7,7 @@
    ========================================================================== */
 var CC = (typeof CC !== 'undefined' && CC) || {};
 CC.A = CC.A || {};
-CC.VERSI = '2.4.0';
+CC.VERSI = '2.4.1';
 
 /* ---------- Peran & menu ---------- */
 CC.PERAN = {
@@ -71,8 +71,8 @@ CC.SKEMA = {
     'kurang', 'metode', 'catatan', 'kasir_id', 'kasir_nama', 'batal', 'batal_alasan'],
   SPP_BAYAR: ['id', 'siswa_id', 'ta', 'bulan', 'nominal', 'trx_id', 'tanggal', 'tarif_id'],
   PENGELUARAN: ['id', 'no_bukti', 'tanggal', 'kategori_id', 'kategori', 'uraian', 'penerima', 'jumlah', 'metode', 'catatan',
-    'kasir_id', 'kasir_nama', 'batal', 'batal_alasan', 'dibuat'],
-  KATEGORI_KELUAR: ['id', 'nama', 'aktif', 'urut'],
+    'kasir_id', 'kasir_nama', 'batal', 'batal_alasan', 'dibuat', 'rincian_json'],
+  KATEGORI_KELUAR: ['id', 'nama', 'aktif', 'urut', 'guru'],
   BUKU: ['id', 'kode', 'judul', 'pengarang', 'penerbit', 'tahun', 'kategori', 'rak', 'total', 'tersedia'],
   ANGGOTA: ['id', 'nip', 'nama', 'kategori', 'jabatan', 'jk', 'hp', 'aktif'],
   PINJAM: ['id', 'anggota_tipe', 'anggota_id', 'anggota_nama', 'buku_id', 'buku_judul', 'tgl_pinjam', 'jatuh_tempo',
@@ -111,7 +111,7 @@ CC.SEKOLAH_BAWAAN = {
   kop2: 'DINAS PENDIDIKAN DAN KEBUDAYAAN',
   npsn: '69900148', nss: '', status: 'NEGERI', akreditasi: '',
   alamat: 'Jl. Trans Paroki Desa Kenotan', desa: 'Kenotan', kecamatan: 'Adonara Tengah', kota: 'Flores Timur',
-  provinsi: 'Nusa Tenggara Timur', kode_pos: '86262', telepon: '', email: 'smanegeri1adonaratengah@gmail.com', website: '',
+  provinsi: 'Nusa Tenggara Timur', kode_pos: '86262', telepon: '', email: 'smanegeri1adonaratengah@gmail.com', website: 'https://sman1adoteng.sch.id',
   logo: '', gambar_kop: '', logo_pemda: '',
   jenjang: 'SEKOLAH MENENGAH ATAS', jenjang_singkat: 'SMA', kementerian: 'KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH',
   tempat_cetak: 'Flores Timur', tanggal_cetak: '',
@@ -428,6 +428,57 @@ CC.aksi('user.simpan', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
   }
   CC.audit(ctx, 'user.simpan', (sandi ? 'Menambah' : 'Mengubah') + ' pengguna ' + uname + ' (' + CC.PERAN[p.peran] + ')');
   return { user: CC.userPublik(db.get('USER', id)), sandiAwal: sandi };
+} });
+
+/* Impor pengguna dari Excel. cek=true: hanya periksa (tidak menulis). Username yang sudah ada diperbarui tanpa mengubah sandi. */
+CC.PERAN_ALIAS = { admin: 'admin', administrator: 'admin', operator: 'operator', 'operator tu': 'operator', tu: 'operator', bendahara: 'bendahara', pustakawan: 'pustakawan',
+  'wali kelas': 'walikelas', walikelas: 'walikelas', wali: 'walikelas', guru: 'guru', 'guru mapel': 'guru', 'guru mata pelajaran': 'guru' };
+CC.aksi('user.impor', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
+  var db = CC.env.db, baris = (p.baris || []).slice(0, 300), cek = !!p.cek, hasil = [], tambah = 0, ubah = 0, sandiBaru = [];
+  var peta = {}; db.all('USER').forEach(function (u) { peta[String(u.username).toLowerCase()] = u; });
+  var baku = CC.rombelBaku || function (s) { return CC.str(s).toUpperCase(); };
+  var rombel = {}; db.all('ROMBEL').forEach(function (r) { rombel[baku(r.nama)] = r; });
+  var dipakai = {};
+  baris.forEach(function (b, i) {
+    var no = i + 2, uname = CC.str(b.username).toLowerCase(), nama = CC.str(b.nama), peran = CC.PERAN_ALIAS[CC.str(b.peran).toLowerCase().replace(/\s+/g, ' ')] || '';
+    var r = { baris: no, username: uname, nama: nama, peran: peran, status: '', alasan: '' };
+    var gagal = function (m) { r.status = 'gagal'; r.alasan = m; hasil.push(r); };
+    if (!uname && !nama) return;
+    if (!/^[a-z0-9._-]{3,30}$/.test(uname)) return gagal('Username 3–30 huruf kecil/angka/titik');
+    if (uname === 'darurat') return gagal('Username "darurat" dicadangkan');
+    if (dipakai[uname]) return gagal('Username dobel dengan baris ' + dipakai[uname]);
+    dipakai[uname] = no;
+    if (!nama) return gagal('Nama kosong');
+    if (!peran) return gagal('Peran "' + CC.str(b.peran) + '" tidak dikenal');
+    var rb = null;
+    if (peran === 'walikelas') { rb = rombel[baku(b.rombel)]; if (!rb) return gagal(CC.str(b.rombel) ? 'Rombel ' + CC.str(b.rombel) + ' tidak ada' : 'Wali kelas wajib mengisi rombel'); }
+    r.rombel = rb ? rb.nama : '';
+    var lama = peta[uname], isi = { nama: nama, peran: peran, rombel_id: rb ? rb.id : '' };
+    if (CC.str(b.nip)) isi.nip = CC.str(b.nip);
+    if (CC.str(b.hp)) isi.hp = CC.str(b.hp);
+    if (lama) {
+      if (lama.id === ctx.user.id && peran !== 'admin') return gagal('Tidak bisa menurunkan peran akun sendiri');
+      r.status = 'ubah';
+      if (!cek) { db.update('USER', lama.id, isi); if (lama.peran !== peran) CC.env.revoke(lama.id); }
+      ubah++;
+    } else {
+      var sandi = CC.str(b.sandi);
+      if (sandi) { try { CC.cekSandi(sandi); } catch (e) { return gagal('Sandi: ' + e.message); } }
+      r.status = 'baru';
+      if (!cek) {
+        sandi = sandi || CC.sandiAcak();
+        var salt = CC.env.uuid();
+        isi.id = CC.id('U'); isi.username = uname; isi.salt = salt; isi.hash = CC.env.hashPass(sandi, salt); isi.wajib_ganti = '1'; isi.aktif = '1'; isi.dibuat = CC.waktu(); isi.foto = '';
+        if (isi.nip === undefined) isi.nip = ''; if (isi.hp === undefined) isi.hp = ''; isi.login_terakhir = '';
+        db.insert('USER', [isi]); peta[uname] = isi;
+        sandiBaru.push({ username: uname, nama: nama, peran: CC.PERAN[peran], sandi: sandi });
+      }
+      tambah++;
+    }
+    hasil.push(r);
+  });
+  if (!cek && (tambah || ubah)) CC.audit(ctx, 'user.impor', tambah + ' pengguna baru, ' + ubah + ' diperbarui');
+  return { cek: cek, tambah: tambah, ubah: ubah, gagal: hasil.filter(function (x) { return x.status === 'gagal'; }).length, baris: hasil, sandi: sandiBaru };
 } });
 
 CC.aksi('user.resetSandi', { roles: ['admin'], tulis: true, fn: function (ctx, p) {
