@@ -4,7 +4,7 @@
    meniru doPost GAS: batch, _sesudah, ms, v, dan latensi jaringan.
    ========================================================================== */
 var Demo = (function () {
-  var KUNCI = 'aksara_demo_db_v3', KSEC = 'aksara_demo_secret';
+  var KUNCI = 'aksara_demo_db_v4', KSEC = 'aksara_demo_secret';
   /* Penyimpanan aman: bila localStorage diblokir (mis. bingkai pratinjau), pakai memori */
   var MEM = {}, LS = {
     get: function (k) { try { return localStorage.getItem(k); } catch (e) { return MEM[k] === undefined ? null : MEM[k]; } },
@@ -176,6 +176,20 @@ var Demo = (function () {
       }
     });
     db.insert('TRANSAKSI', trx); db.insert('SPP_BAYAR', bayar);
+    /* Pengeluaran contoh (v2.4): kategori bawaan + beberapa bukti bulan ini & bulan lalu */
+    var kat = CC.KATEGORI_KELUAR_BAWAAN.map(function (n, i) { return { id: 'KK-' + (i + 1), nama: n, aktif: '1', urut: i }; });
+    db.insert('KATEGORI_KELUAR', kat);
+    var kini = CC.env.now(), keluar = [], urutK = {};
+    [[0, 2, 'Beli kertas HVS 5 rim & tinta printer', 'Toko Sinar Jaya', 425000], [1, 4, 'Tagihan listrik PLN', 'PLN ULP Waiwerang', 780000], [3, 6, 'Perbaikan kunci pintu kelas XI-F2', 'Bapak Kornelis', 150000],
+     [4, 9, 'Snack rapat komite', 'Kantin Mama Ina', 360000], [5, 12, 'Lomba pidato tingkat kabupaten', 'Panitia lomba', 250000], [2, 15, 'Transport guru pendamping', 'Yosef Boli Tukan, S.Pd.', 200000],
+     [0, 35, 'Map & spidol ujian', 'Toko Sinar Jaya', 185000], [1, 38, 'Tagihan internet sekolah', 'Telkom Indihome', 450000]].forEach(function (k, i) {
+      var t = CC.tanggal(new Date(kini.getTime() - k[1] * 864e5)), awal = 'KLR/' + t.slice(0, 4) + '/' + t.slice(5, 7) + '/';
+      keluar.push({ id: 'KLR-' + i, no_bukti: awal + ('000' + (urutK[awal] = (urutK[awal] || 0) + 1)).slice(-4), tanggal: t, kategori_id: kat[k[0]].id, kategori: kat[k[0]].nama, uraian: k[2], penerima: k[3], jumlah: k[4],
+        metode: i % 3 === 1 ? 'Transfer' : 'Tunai', catatan: '', kasir_id: '-', kasir_nama: 'Herlina Elbethin Bte Toni', batal: '0', batal_alasan: '', dibuat: t + ' 09:00:00' });
+    });
+    keluar.sort(function (a, b) { return a.tanggal.localeCompare(b.tanggal); });
+    var ul = {}; keluar.forEach(function (x) { var aw = x.no_bukti.slice(0, 12); x.no_bukti = aw + ('000' + (ul[aw] = (ul[aw] || 0) + 1)).slice(-4); });
+    db.insert('PENGELUARAN', keluar);
     CC.setCfg('notif', { wa_aktif: true });            // demo: WA aktif agar alur antrean terlihat (pengiriman disimulasikan)
   }
   /* Perpustakaan: katalog, guru/staf, peminjaman (aktif, terlambat, selesai) */

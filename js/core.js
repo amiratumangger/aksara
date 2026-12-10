@@ -4,7 +4,7 @@
    ========================================================================== */
 var CFG = window.CONFIG || {};
 var DEMO = !CFG.GAS_API_URL;
-var VERSI_FE = '2.3.0';
+var VERSI_FE = '2.4.0';
 
 /* ---------- Utilitas ---------- */
 function $(s, el) { return (el || document).querySelector(s); }
@@ -609,7 +609,7 @@ var Shell = {
   statusJaringan: function (putus) { var s = $('#status-jaringan'); if (s) s.hidden = !putus; },
   /* Ambil lebih dulu menu teratas milik peran saat idle */
   prefetchPeran: function () {
-    var daftar = Sesi.boot.menu.filter(function (m) { return !m.segera; }).slice(0, 5).reduce(function (a, m) { var d = Halaman[m.id]; return d && d.muat ? a.concat(d.muat(HST[m.id] || {})) : a; }, []);
+    var daftar = Sesi.boot.menu.filter(function (m) { return !m.segera; }).slice(0, 6).reduce(function (a, m) { var d = Halaman[m.id]; return d && d.muat ? a.concat(d.muat(HST[m.id] || {})) : a; }, []);
     Data.prefetch(daftar);
   }
 };

@@ -7,7 +7,7 @@
    ========================================================================== */
 var CC = (typeof CC !== 'undefined' && CC) || {};
 CC.A = CC.A || {};
-CC.VERSI = '2.3.0';
+CC.VERSI = '2.4.0';
 
 /* ---------- Peran & menu ---------- */
 CC.PERAN = {
@@ -31,9 +31,11 @@ CC.MENU = [
   { id: 'rapor-nilai', judul: 'Input Nilai', ikon: 'edit', grup: 'Rapor', roles: ['operator', 'walikelas', 'guru'], tahap: 6 },
   { id: 'rapor-leger', judul: 'Leger Nilai', ikon: 'grid', grup: 'Rapor', roles: ['operator', 'walikelas'], tahap: 6 },
   { id: 'rapor-cetak', judul: 'Rapor & Kehadiran', ikon: 'print', grup: 'Rapor', roles: ['operator', 'walikelas'], tahap: 6 },
+  { id: 'rapor-katrol', judul: 'Katrol Nilai', ikon: 'chart', grup: 'Rapor', roles: ['walikelas', 'guru'], tahap: 6 },
   { id: 'rapor-atur', judul: 'Pengaturan Rapor', ikon: 'gear', grup: 'Rapor', roles: ['operator'], tahap: 6 },
   { id: 'loket', judul: 'Loket SPP', ikon: 'cash', grup: 'Keuangan', roles: ['bendahara'], tahap: 3 },
   { id: 'jurnal', judul: 'Jurnal Kas', ikon: 'ledger', grup: 'Keuangan', roles: ['bendahara'], tahap: 3 },
+  { id: 'pengeluaran', judul: 'Pengeluaran', ikon: 'file', grup: 'Keuangan', roles: ['bendahara'], tahap: 3 },
   { id: 'tunggakan', judul: 'Tunggakan & WA', ikon: 'bell', grup: 'Keuangan', roles: ['bendahara'], tahap: 3 },
   { id: 'tarif', judul: 'Tarif Biaya', ikon: 'tag', grup: 'Keuangan', roles: ['bendahara'], tahap: 3 },
   { id: 'buku', judul: 'Katalog Buku', ikon: 'library', grup: 'Perpustakaan', roles: ['pustakawan'], tahap: 4 },
@@ -56,10 +58,11 @@ CC.SKEMA = {
     'kewarganegaraan', 'anak_ke', 'sdr_kandung', 'sdr_tiri', 'sdr_angkat', 'bahasa', 'gol_darah', 'tinggal_dengan', 'jarak',
     'alamat', 'nama_ayah', 'kerja_ayah', 'nama_ibu', 'kerja_ibu', 'nama_wali', 'kerja_wali', 'hp_ortu', 'foto',
     'tinggi_ganjil', 'tinggi_genap', 'berat_ganjil', 'berat_genap', 'kes_tahun', 'pendengaran', 'penglihatan', 'gigi',
-    'asal_sekolah', 'catatan', 'dibuat', 'diubah'],
-  NILAI: ['id', 'siswa_id', 'ta', 'semester', 'nilai_json', 'sakit', 'izin', 'alpha', 'ekstra_json', 'keputusan', 'diubah', 'catatan_wali'],
-  RAPOR_MAPEL: ['id', 'ta', 'semester', 'rombel_id', 'mapel', 'guru_id', 'jumlah_slm', 'status', 'diubah', 'final_oleh', 'urut'],
-  NILAI_MAPEL: ['id', 'pengampu_id', 'siswa_id', 'slm_json', 'ns', 'asts', 'asas', 'na', 'predikat', 'diubah', 'oleh'],
+    'asal_sekolah', 'catatan', 'dibuat', 'diubah',
+    'status_keluarga', 'telp_rumah', 'alamat_ortu', 'telp_ortu', 'alamat_wali', 'telp_wali', 'kelas_diterima'],
+  NILAI: ['id', 'siswa_id', 'ta', 'semester', 'nilai_json', 'sakit', 'izin', 'alpha', 'ekstra_json', 'keputusan', 'diubah', 'catatan_wali', 'kokurikuler'],
+  RAPOR_MAPEL: ['id', 'ta', 'semester', 'rombel_id', 'mapel', 'guru_id', 'jumlah_slm', 'status', 'diubah', 'final_oleh', 'urut', 'capaian', 'katrol_json'],
+  NILAI_MAPEL: ['id', 'pengampu_id', 'siswa_id', 'slm_json', 'ns', 'asts', 'asas', 'na', 'predikat', 'diubah', 'oleh', 'capaian'],
   MUTASI: ['id', 'ta', 'tipe', 'no_urut', 'tanggal', 'siswa_id', 'nama', 'jk', 'nis', 'rombel', 'asal_sekolah', 'asal_nis',
     'asal_kelas', 'tgl_setuju', 'no_setuju', 'no_surat_pindah', 'ket_pindah', 'dibuat'],
   REKAP_AWAL: ['id', 'ta', 'rombel_id', 'l', 'p'],
@@ -67,6 +70,9 @@ CC.SKEMA = {
   TRANSAKSI: ['id', 'no_kuitansi', 'tanggal', 'siswa_id', 'nama', 'rombel', 'items_json', 'total', 'diterima', 'kembalian',
     'kurang', 'metode', 'catatan', 'kasir_id', 'kasir_nama', 'batal', 'batal_alasan'],
   SPP_BAYAR: ['id', 'siswa_id', 'ta', 'bulan', 'nominal', 'trx_id', 'tanggal', 'tarif_id'],
+  PENGELUARAN: ['id', 'no_bukti', 'tanggal', 'kategori_id', 'kategori', 'uraian', 'penerima', 'jumlah', 'metode', 'catatan',
+    'kasir_id', 'kasir_nama', 'batal', 'batal_alasan', 'dibuat'],
+  KATEGORI_KELUAR: ['id', 'nama', 'aktif', 'urut'],
   BUKU: ['id', 'kode', 'judul', 'pengarang', 'penerbit', 'tahun', 'kategori', 'rak', 'total', 'tersedia'],
   ANGGOTA: ['id', 'nip', 'nama', 'kategori', 'jabatan', 'jk', 'hp', 'aktif'],
   PINJAM: ['id', 'anggota_tipe', 'anggota_id', 'anggota_nama', 'buku_id', 'buku_judul', 'tgl_pinjam', 'jatuh_tempo',
@@ -80,7 +86,7 @@ CC.SKEMA = {
 CC.KOLOM_TEKS = {
   USER: ['username', 'nip', 'hp'],
   ROMBEL: ['wali_nip'],
-  SISWA: ['nis', 'nisn', 'nik', 'hp_ortu', 'tgl_masuk', 'tgl_lahir'],
+  SISWA: ['nis', 'nisn', 'nik', 'hp_ortu', 'tgl_masuk', 'tgl_lahir', 'telp_rumah', 'telp_ortu', 'telp_wali'],
   MUTASI: ['nis', 'asal_nis', 'tanggal', 'tgl_setuju'],
   BUKU: ['kode'],
   ANGGOTA: ['nip', 'hp'],
@@ -88,6 +94,7 @@ CC.KOLOM_TEKS = {
   TARIF: ['jatuh_tempo'],
   TRANSAKSI: ['tanggal'],
   SPP_BAYAR: ['tanggal'],
+  PENGELUARAN: ['tanggal', 'no_bukti'],
   PINJAM: ['tgl_pinjam', 'jatuh_tempo', 'tgl_kembali']
 };
 
@@ -105,7 +112,8 @@ CC.SEKOLAH_BAWAAN = {
   npsn: '69900148', nss: '', status: 'NEGERI', akreditasi: '',
   alamat: 'Jl. Trans Paroki Desa Kenotan', desa: 'Kenotan', kecamatan: 'Adonara Tengah', kota: 'Flores Timur',
   provinsi: 'Nusa Tenggara Timur', kode_pos: '86262', telepon: '', email: 'smanegeri1adonaratengah@gmail.com', website: '',
-  logo: '', gambar_kop: '',
+  logo: '', gambar_kop: '', logo_pemda: '',
+  jenjang: 'SEKOLAH MENENGAH ATAS', jenjang_singkat: 'SMA', kementerian: 'KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH',
   tempat_cetak: 'Flores Timur', tanggal_cetak: '',
   kepsek_nama: 'Yosep Tua, S.Pd.', kepsek_nip: '197511212010011011', kepsek_jabatan: 'Kepala Sekolah', kepsek_pangkat: 'Penata Tk I/IIId',
   bendahara_nama: 'Herlina Elbethin Bte Toni', bendahara_nip: '198403052022212047',

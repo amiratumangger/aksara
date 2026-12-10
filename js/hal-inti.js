@@ -157,6 +157,9 @@ var FIELD_SEKOLAH = [
   { k: 'kota', label: 'Kabupaten/Kota', lebar: 'sepertiga' }, { k: 'provinsi', label: 'Provinsi', lebar: 'sepertiga' },
   { k: 'kode_pos', label: 'Kode pos', lebar: 'sepertiga' }, { k: 'telepon', label: 'Telepon', lebar: 'sepertiga' },
   { k: 'email', label: 'Email', lebar: 'setengah' }, { k: 'website', label: 'Website', lebar: 'setengah' },
+  { judul: 'Sampul & Pelengkap Rapor' },
+  { k: 'jenjang', label: 'Jenjang di sampul', lebar: 'setengah', placeholder: 'SEKOLAH MENENGAH ATAS' }, { k: 'jenjang_singkat', label: 'Singkatan jenjang', lebar: 'sepertiga', placeholder: 'SMA' },
+  { k: 'kementerian', label: 'Kementerian di sampul', lebar: 'penuh', placeholder: 'KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH' },
   { judul: 'Kop surat (dipakai semua cetakan)' },
   { k: 'kop1', label: 'Baris kop 1', lebar: 'setengah', placeholder: 'PEMERINTAH PROVINSI …' },
   { k: 'kop2', label: 'Baris kop 2', lebar: 'setengah', placeholder: 'DINAS PENDIDIKAN …' },
@@ -178,7 +181,7 @@ Router.daftar('sekolah', {
   render: function (ctx) {
     return Q('config.get', {}).then(function (c) {
       if (ctx.basi()) return;
-      var s = c.sekolah, ta = c.ta, gambar = { logo: s.logo, gambar_kop: s.gambar_kop };
+      var s = c.sekolah, ta = c.ta, gambar = { logo: s.logo, gambar_kop: s.gambar_kop, logo_pemda: s.logo_pemda };
       ctx.el.innerHTML =
         '<div class="grid-dua"><form class="kartu" id="f-sekolah"><div class="kartu-kepala"><h3>Data sekolah</h3></div>' + Form.html(FIELD_SEKOLAH, s) +
         '<div class="aksi-form"><button class="btn utama" type="submit">' + ikon('check') + 'Simpan profil</button></div></form>' +
@@ -186,6 +189,8 @@ Router.daftar('sekolah', {
         '<div class="kartu"><div class="kartu-kepala"><h3>Logo &amp; gambar kop</h3></div>' +
         '<div class="unggah-gambar"><div class="pratinjau-gambar" id="prev-logo">' + (s.logo ? '<img src="' + esc(s.logo) + '" alt="Logo">' : ikon('school', 'besar')) + '</div><div><b>Logo sekolah</b><small>PNG/JPG, maks 2 MB</small>' +
         '<div class="baris-tombol"><button class="btn sekunder kecil" data-unggah="logo">' + ikon('upload') + 'Unggah</button>' + (s.logo ? '<button class="btn sekunder kecil" data-hapus-gbr="logo">Hapus</button>' : '') + '</div></div></div>' +
+        '<div class="unggah-gambar"><div class="pratinjau-gambar" id="prev-logo_pemda">' + (s.logo_pemda ? '<img src="' + esc(s.logo_pemda) + '" alt="Logo Pemda">' : ikon('shield', 'besar')) + '</div><div><b>Logo Pemda (sampul rapor)</b><small>Dipakai di sampul Pelengkap Rapor & kop Buku Induk kanan</small>' +
+        '<div class="baris-tombol"><button class="btn sekunder kecil" data-unggah="logo_pemda">' + ikon('upload') + 'Unggah</button>' + (s.logo_pemda ? '<button class="btn sekunder kecil" data-hapus-gbr="logo_pemda">Hapus</button>' : '') + '</div></div></div>' +
         '<div class="unggah-gambar"><div class="pratinjau-gambar lebar" id="prev-gambar_kop">' + (s.gambar_kop ? '<img src="' + esc(s.gambar_kop) + '" alt="Kop">' : ikon('file', 'besar')) + '</div><div><b>Gambar kop utuh (opsional)</b><small>Bila diisi, menggantikan kop teks</small>' +
         '<div class="baris-tombol"><button class="btn sekunder kecil" data-unggah="gambar_kop">' + ikon('upload') + 'Unggah</button>' + (s.gambar_kop ? '<button class="btn sekunder kecil" data-hapus-gbr="gambar_kop">Hapus</button>' : '') + '</div></div></div></div>' +
         '<div class="kartu"><div class="kartu-kepala"><h3>Pratinjau kop</h3><button class="btn sekunder kecil" data-cetak-uji>' + ikon('print') + 'Cetak uji</button></div><div class="pratinjau-kop" id="prev-kop">' + Cetak.kop(s) + '</div></div>' +
@@ -210,11 +215,11 @@ Router.daftar('sekolah', {
       };
       ctx.on('submit', '#f-sekolah', function (e, f) {
         e.preventDefault();
-        var v = Form.baca(f); v.logo = gambar.logo; v.gambar_kop = gambar.gambar_kop;
+        var v = Form.baca(f); v.logo = gambar.logo; v.gambar_kop = gambar.gambar_kop; v.logo_pemda = gambar.logo_pemda;
         simpan({ sekolah: v }, $('button[type=submit]', f));
       });
       ctx.on('input', '#f-sekolah', debounce(function () {
-        var v = Form.baca($('#f-sekolah', ctx.el)); v.logo = gambar.logo; v.gambar_kop = gambar.gambar_kop;
+        var v = Form.baca($('#f-sekolah', ctx.el)); v.logo = gambar.logo; v.gambar_kop = gambar.gambar_kop; v.logo_pemda = gambar.logo_pemda;
         $('#prev-kop', ctx.el).innerHTML = Cetak.kop(v);
       }, 200));
       ctx.on('click', '[data-unggah]', function (e, b) {
@@ -225,7 +230,7 @@ Router.daftar('sekolah', {
           return UI.bacaBerkasGambar(f).then(function (url) {
             b.disabled = true; b.classList.add('memuat');
             return T('berkas.unggah', { dataUrl: url, nama: k + '-sekolah' }).then(function (r) {
-              var v = Form.baca($('#f-sekolah', ctx.el)); v.logo = gambar.logo; v.gambar_kop = gambar.gambar_kop; v[k] = r.url;
+              var v = Form.baca($('#f-sekolah', ctx.el)); v.logo = gambar.logo; v.gambar_kop = gambar.gambar_kop; v.logo_pemda = gambar.logo_pemda; v[k] = r.url;
               return simpan({ sekolah: v }, b);
             });
           });
@@ -233,11 +238,11 @@ Router.daftar('sekolah', {
       });
       ctx.on('click', '[data-hapus-gbr]', function (e, b) {
         e.preventDefault();
-        var k = b.dataset.hapusGbr, v = Form.baca($('#f-sekolah', ctx.el)); v.logo = gambar.logo; v.gambar_kop = gambar.gambar_kop; v[k] = '';
+        var k = b.dataset.hapusGbr, v = Form.baca($('#f-sekolah', ctx.el)); v.logo = gambar.logo; v.gambar_kop = gambar.gambar_kop; v.logo_pemda = gambar.logo_pemda; v[k] = '';
         simpan({ sekolah: v }, b);
       });
       ctx.on('click', '[data-cetak-uji]', function () {
-        var v = Form.baca($('#f-sekolah', ctx.el)); v.logo = gambar.logo; v.gambar_kop = gambar.gambar_kop;
+        var v = Form.baca($('#f-sekolah', ctx.el)); v.logo = gambar.logo; v.gambar_kop = gambar.gambar_kop; v.logo_pemda = gambar.logo_pemda;
         Cetak.buka('Uji kop surat', Cetak.kop(v) + '<h1>CONTOH DOKUMEN</h1><h2>Uji tampilan kop surat dan tanda tangan</h2><p>Halaman ini hanya untuk memeriksa kop surat sebelum dipakai di buku induk, buku mutasi, kuitansi SPP, dan laporan perpustakaan.</p>' + Cetak.ttd(v));
       });
       ctx.on('click', '[data-tambah-ta]', function () {

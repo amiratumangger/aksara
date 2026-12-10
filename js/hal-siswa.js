@@ -50,12 +50,16 @@ var FIELD_SISWA = function () {
     { k: 'sdr_tiri', label: 'Saudara tiri', tipe: 'number', lebar: 'sepertiga' }, { k: 'sdr_angkat', label: 'Saudara angkat', tipe: 'number', lebar: 'sepertiga' },
     { k: 'gol_darah', label: 'Golongan darah', tipe: 'select', opsi: ['A', 'B', 'AB', 'O'], kosong: '—', lebar: 'sepertiga' },
     { k: 'tinggal_dengan', label: 'Bertempat tinggal pada', lebar: 'sepertiga', placeholder: 'Orang tua' },
+    { k: 'status_keluarga', label: 'Status dalam keluarga', lebar: 'sepertiga', placeholder: 'Anak kandung' }, { k: 'telp_rumah', label: 'Telepon rumah', lebar: 'sepertiga' },
+    { k: 'kelas_diterima', label: 'Diterima di kelas', lebar: 'sepertiga', placeholder: 'X' },
     { k: 'jarak', label: 'Jarak ke sekolah', lebar: 'setengah', placeholder: 'mis. 2 km' }, { k: 'asal_sekolah', label: 'Asal sekolah (SMP/MTs)', lebar: 'setengah' },
     { k: 'alamat', label: 'Alamat tempat tinggal', tipe: 'textarea', baris: 2 },
     { judul: 'Orang tua / wali' },
     { k: 'nama_ayah', label: 'Nama ayah', lebar: 'setengah' }, { k: 'kerja_ayah', label: 'Pekerjaan ayah', lebar: 'setengah' },
     { k: 'nama_ibu', label: 'Nama ibu', lebar: 'setengah' }, { k: 'kerja_ibu', label: 'Pekerjaan ibu', lebar: 'setengah' },
+    { k: 'alamat_ortu', label: 'Alamat orang tua', lebar: 'setengah' }, { k: 'telp_ortu', label: 'Telepon rumah orang tua', lebar: 'setengah' },
     { k: 'nama_wali', label: 'Nama wali', lebar: 'setengah' }, { k: 'kerja_wali', label: 'Pekerjaan wali', lebar: 'setengah' },
+    { k: 'alamat_wali', label: 'Alamat wali', lebar: 'setengah' }, { k: 'telp_wali', label: 'Telepon rumah wali', lebar: 'setengah' },
     { k: 'hp_ortu', label: 'No. HP/WA orang tua', lebar: 'setengah', bantuan: 'Dipakai untuk pengingat SPP lewat WhatsApp.' },
     { judul: 'Tinggi, berat & kesehatan' },
     { k: 'tinggi_ganjil', label: 'Tinggi smt ganjil (cm)', tipe: 'number', lebar: 'sepertiga' }, { k: 'tinggi_genap', label: 'Tinggi smt genap (cm)', tipe: 'number', lebar: 'sepertiga' },
@@ -68,7 +72,8 @@ var FIELD_SISWA = function () {
 };
 var KOLOM_TEMPLATE_SISWA = ['nis', 'nisn', 'nik', 'nama', 'jk', 'rombel', 'tgl_masuk', 'tempat_lahir', 'tgl_lahir', 'agama', 'kewarganegaraan', 'anak_ke', 'sdr_kandung', 'sdr_tiri', 'sdr_angkat',
   'bahasa', 'gol_darah', 'tinggal_dengan', 'jarak', 'alamat', 'nama_ayah', 'kerja_ayah', 'nama_ibu', 'kerja_ibu', 'nama_wali', 'kerja_wali', 'hp_ortu', 'asal_sekolah',
-  'tinggi_ganjil', 'tinggi_genap', 'berat_ganjil', 'berat_genap', 'pendengaran', 'penglihatan', 'gigi'];
+  'tinggi_ganjil', 'tinggi_genap', 'berat_ganjil', 'berat_genap', 'pendengaran', 'penglihatan', 'gigi',
+  'status_keluarga', 'telp_rumah', 'kelas_diterima', 'alamat_ortu', 'telp_ortu', 'alamat_wali', 'telp_wali'];
 
 /* Impor Buku Induk: template AKSARA atau Daftar Peserta Didik Dapodik apa adanya */
 var PETUNJUK_SISWA = {
@@ -82,7 +87,9 @@ var PETUNJUK_SISWA = {
   alamat: [0, 'Alamat lengkap.'], nama_ayah: [0, ''], kerja_ayah: [0, 'Pekerjaan ayah.'], nama_ibu: [0, ''], kerja_ibu: [0, 'Pekerjaan ibu.'], nama_wali: [0, 'Isi bila tinggal bersama wali.'], kerja_wali: [0, ''],
   hp_ortu: [0, 'Nomor WA orang tua (08…), dipakai untuk pengingat tunggakan.'], asal_sekolah: [0, 'Nama SMP/MTs asal.'],
   tinggi_ganjil: [0, 'Tinggi badan (cm) semester ganjil.'], tinggi_genap: [0, ''], berat_ganjil: [0, 'Berat badan (kg) semester ganjil.'], berat_genap: [0, ''],
-  pendengaran: [0, 'Catatan kesehatan.'], penglihatan: [0, ''], gigi: [0, '']
+  pendengaran: [0, 'Catatan kesehatan.'], penglihatan: [0, ''], gigi: [0, ''],
+  status_keluarga: [0, 'Anak kandung, anak tiri, anak angkat, dll. (dicetak di Pelengkap Rapor).'], telp_rumah: [0, 'Telepon rumah siswa (teks).'], kelas_diterima: [0, 'Kelas saat diterima di sekolah ini, misalnya X.'],
+  alamat_ortu: [0, 'Alamat orang tua bila berbeda dengan alamat siswa.'], telp_ortu: [0, 'Telepon rumah orang tua.'], alamat_wali: [0, 'Alamat wali.'], telp_wali: [0, 'Telepon rumah wali.']
 };
 var CONTOH_SISWA = [
   { nis: '2526001', nisn: '0091234567', nik: '5306180101090001', nama: 'Yosef Boli Kewa', jk: 'L', rombel: 'X-E1', tgl_masuk: '2025-07-14', tempat_lahir: 'Waiwerang', tgl_lahir: '2009-01-01', agama: 'Katolik', kewarganegaraan: 'WNI', anak_ke: '2', sdr_kandung: '3', tinggal_dengan: 'Orang tua', jarak: '2 km', alamat: 'Desa Kenotan, Kec. Adonara Tengah', nama_ayah: 'Petrus Kewa', kerja_ayah: 'Petani', nama_ibu: 'Maria Ina', kerja_ibu: 'Petani', hp_ortu: '081234567890', asal_sekolah: 'SMP Negeri 1 Adonara Tengah' },
@@ -579,36 +586,67 @@ var CetakSiswa = {
       '<tr class="total"><td>TOTAL</td>' + AGAMA.map(function (a) { return '<td class="tengah">' + totAg[a] + '</td>'; }).join('') + '<td class="tengah">' + siswa.length + '</td></tr></table></div>' + Cetak.ttd(s) + '</div></div>';
     Cetak.buka('Pelengkap 8355', '<style>' + CetakSiswa.css + '</style>' + isi, { mendatar: true });
   },
+  /* Lembar Buku Induk sesuai Template Buku Induk Siswa Digital: kop berlogo, panel berbingkai, tabel bergaris, pas foto 4x6 */
+  cssInduk: '@page{size:A4 portrait;margin:10mm 11mm}body{font-family:Inter,"Segoe UI",Arial,Helvetica,sans-serif;font-size:9.5pt;color:#111}' +
+    '.bi{page-break-after:always}.bi:last-child{page-break-after:auto}' +
+    '.kop-bi{display:flex;align-items:center;gap:14px;padding:2mm 4mm 3mm;border-bottom:3px solid #1e293b;box-shadow:0 2px 0 #1e293b}.kop-bi .lg{width:27mm;height:27mm;flex:none}.kop-bi .lg img{width:100%;height:100%;object-fit:contain}' +
+    '.kop-bi .tx{flex:1;text-align:center;line-height:1.3}.kop-bi .t1{font-size:9.5pt;font-weight:700;letter-spacing:.18em;color:#1e293b}.kop-bi .t2{font-size:15pt;font-weight:800;color:#0f172a}.kop-bi .t3{font-size:9pt;color:#334155}' +
+    '.pn{border:1px solid #64748b;margin-top:3mm}.pn-k{background:#eef2f7;border-bottom:1px solid #64748b;padding:1.2mm 2mm;font-weight:700;font-size:9.5pt;display:flex;justify-content:space-between}.pn-k i{font-weight:600;color:#475569}.pn-i{padding:2mm}' +
+    '.jdl{margin-top:2.5mm;border:1px solid #64748b;background:#eef2f7;text-align:center;padding:2mm}.jdl h1{font-size:14pt;margin:0;text-decoration:underline;color:#1e293b;letter-spacing:.02em}.jdl .sb{font-weight:700;color:#334155;margin-top:1mm}.jdl .ta{font-size:9pt;color:#475569;font-weight:600}.mono{font-family:"Courier New",monospace;font-weight:700}' +
+    '.tb{width:100%;border-collapse:collapse}.tb td,.tb th{border:1px solid #111;padding:1.1mm 1.6mm;font-size:9pt;vertical-align:middle}.tb th{background:#eef2f7;text-align:center;font-weight:700}.tb .lb{font-weight:700;width:36%}.tb .tt{width:2.5%;text-align:center;font-weight:700}.tb .b{font-weight:700}.c{text-align:center}.r{text-align:right}' +
+    '.dp{display:flex;gap:3mm}.dp>table{flex:1}.foto4{width:40mm;border:1px solid #111;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-weight:700;font-size:8.5pt;text-align:center;margin:8mm 0}.foto4 img{width:100%;height:100%;object-fit:cover}' +
+    '.strip{border:1px solid #64748b;background:#eef2f7;display:flex;justify-content:space-between;padding:1.4mm 2mm;font-weight:700;font-size:9pt;border-radius:3px 3px 0 0}.strip b{color:#1e293b}' +
+    '.dua-bi{display:flex;gap:2mm;margin-top:1.5mm}.dua-bi>table{flex:1}.sub-k{border:1px solid #64748b;background:#eef2f7;font-weight:700;padding:1mm 2mm;margin-top:2mm;font-size:9pt}' +
+    '.kep{border:1px solid #64748b;background:#eef2f7;padding:2mm;margin-top:2mm;font-weight:600;font-size:9pt}.kep u{font-weight:800;color:#1e293b}' +
+    '.ttd-bi{display:flex;justify-content:space-around;margin-top:4mm;font-size:9pt;text-align:center;page-break-inside:avoid}.ttd-bi .rg{height:16mm}.ttd-bi .nm{font-weight:800;text-decoration:underline}.ttd-bi .jb{font-weight:700;color:#334155}',
+  kopInduk: function (s) {
+    if (s.gambar_kop) return '<div class="kop-bi"><img src="' + esc(s.gambar_kop) + '" style="width:100%;max-height:34mm;object-fit:contain" alt=""></div>';
+    var alamat = [s.alamat, s.desa && ('Kel. ' + s.desa), s.kecamatan && ('Kec. ' + String(s.kecamatan).replace(/^Kec(amatan|\.)\s*/i, '')), s.kota].filter(Boolean).join(', ');
+    var kontak = [s.telepon && ('Telp: ' + s.telepon), s.email && ('Email: ' + s.email)].filter(Boolean).join(' &nbsp;|&nbsp; ');
+    return '<div class="kop-bi"><div class="lg">' + (s.logo ? '<img src="' + esc(s.logo) + '" alt="">' : '') + '</div><div class="tx">' + (s.kop1 ? '<div class="t1">' + esc(s.kop1) + '</div>' : '') +
+      '<div class="t2">' + esc(s.nama) + '</div><div class="t3">' + esc(alamat) + '</div>' + (kontak ? '<div class="t3">' + kontak.replace(/Telp: ([^&]+)/, function (m, t) { return 'Telp: ' + esc(t); }).replace(/Email: (.+)$/, function (m, e) { return 'Email: ' + esc(e); }) + '</div>' : '') + '</div>' +
+      '<div class="lg">' + (s.logo_pemda ? '<img src="' + esc(s.logo_pemda) + '" alt="">' : '') + '</div></div>';
+  },
   induk: function (s, d) {
     var r = d.rombel, mapel = r.mapel;
     var hal = d.siswa.map(function (x) {
       var n = d.nilai[x.id] || {}, s1 = n.s1 || { nilai: {}, ekstra: [] }, s2 = n.s2 || { nilai: {}, ekstra: [] };
-      var item = function (no, l, v) { return '<tr><td>' + no + '. ' + l + '</td><td>: ' + esc(v === undefined || v === '' ? '-' : v) + '</td></tr>'; };
-      var ekstra = function (e, judul) { return '<table class="kecil"><tr><th colspan="3">' + judul + '</th></tr><tr><th>Nama Ekstrakurikuler</th><th>Nilai</th><th>Keterangan</th></tr>' + (e.length ? e.map(function (x) { return '<tr><td>' + esc(x.nama) + '</td><td class="tengah">' + esc(x.nilai || '-') + '</td><td>' + esc(x.keterangan || '-') + '</td></tr>'; }).join('') : '<tr><td colspan="3" class="tengah">- Tidak ada -</td></tr>') + '</table>'; };
+      var isi = function (v) { return esc(v === undefined || v === null || v === '' ? '-' : v); };
+      var item = function (no, l, v, tebal) { return '<tr><td class="lb">' + no + '. ' + l + '</td><td class="tt">:</td><td' + (tebal ? ' class="b"' : '') + '>' + isi(v) + '</td></tr>'; };
+      var ekstra = function (e, judul) { return '<table class="tb"><tr><th colspan="3">' + judul + '</th></tr><tr><th style="text-align:left">Nama Ekstrakurikuler</th><th style="width:16%">Nilai</th><th style="text-align:left">Keterangan</th></tr>' + (e.length ? e.map(function (y) { return '<tr><td class="b">' + esc(y.nama) + '</td><td class="c b">' + isi(y.nilai) + '</td><td>' + isi(y.keterangan) + '</td></tr>'; }).join('') : '<tr><td colspan="3" class="c">-</td></tr>') + '</table>'; };
       var r1 = rata(s1.nilai, mapel), r2 = rata(s2.nilai, mapel), v = function (o, m) { return o.nilai[m] === undefined || o.nilai[m] === '' ? '-' : o.nilai[m]; };
-      return '<div class="hal">' + Cetak.kop(s) + CetakSiswa.kepala('LEMBAR BUKU INDUK PESERTA DIDIK', 'NIS: ' + esc(x.nis || '-') + ' &nbsp;|&nbsp; NISN: ' + esc(x.nisn || '-') + ' &nbsp;|&nbsp; Tahun Ajaran ' + esc(d.ta)) +
-        '<div class="bag">I. DATA PRIBADI PESERTA DIDIK</div><div class="dua"><div><table class="lbl">' +
-        item(1, 'Nama Lengkap', x.nama) + item(2, 'Jenis Kelamin', x.jk === 'L' ? 'Laki-laki' : 'Perempuan') + item(3, 'Tempat, Tgl Lahir', ttl(x)) + item(4, 'Agama', x.agama) +
-        item(5, 'Kewarganegaraan', x.kewarganegaraan || 'WNI') + item(6, 'Anak ke-', x.anak_ke) + item(7, 'Jumlah Saudara', 'Kandung ' + (x.sdr_kandung || 0) + ', Tiri ' + (x.sdr_tiri || 0) + ', Angkat ' + (x.sdr_angkat || 0)) +
+      var cm = function (val, sat) { return val ? esc(val) + ' ' + sat : '-'; };
+      var tahun = esc(x.kes_tahun || d.ta);
+      var hal1 = '<div class="bi">' + CetakSiswa.kopInduk(s) +
+        '<div class="jdl"><h1>LEMBAR BUKU INDUK PESERTA DIDIK</h1><div class="sb">Nomor Induk Siswa (NIS): <span class="mono">' + isi(x.nis) + '</span> &nbsp;|&nbsp; NISN: <span class="mono">' + isi(x.nisn) + '</span></div><div class="ta">Tahun Ajaran ' + esc(d.ta) + '</div></div>' +
+        '<div class="pn"><div class="pn-k"><span>I. DATA PRIBADI PESERTA DIDIK</span><i>(sesuai akta kelahiran)</i></div><div class="pn-i dp"><table class="tb">' +
+        item(1, 'Nama Lengkap', String(x.nama || '').toUpperCase(), true) + item(2, 'Jenis Kelamin', x.jk === 'L' ? 'Laki-Laki (L)' : x.jk === 'P' ? 'Perempuan (P)' : '') + item(3, 'Tempat, Tgl Lahir', ttl(x)) + item(4, 'Agama &amp; Kepercayaan', x.agama) +
+        item(5, 'Kewarganegaraan', /^wna/i.test(x.kewarganegaraan || '') ? x.kewarganegaraan : 'Indonesia (WNI)') + item(6, 'Anak Ke-', x.anak_ke) + item(7, 'Jumlah Saudara', 'Kandung: ' + (x.sdr_kandung || 0) + ', Tiri: ' + (x.sdr_tiri || 0) + ', Angkat: ' + (x.sdr_angkat || 0)) +
         item(8, 'Bahasa Sehari-hari', x.bahasa || 'Bahasa Indonesia') + item(9, 'Golongan Darah', x.gol_darah) + item(10, 'Bertempat Tinggal Pada', x.tinggal_dengan || 'Orang Tua') + item(11, 'Jarak ke Sekolah', x.jarak) +
-        item(12, 'Rombongan Belajar', 'Kelas ' + r.nama) + item(13, 'Diterima Tanggal', x.tgl_masuk ? Fmt.tgl(x.tgl_masuk) : '') + item(14, 'Sekolah Asal', x.asal_sekolah) + item(15, 'Alamat', x.alamat) +
-        '</table></div><div><div class="foto">' + (x.foto ? '<img src="' + esc(x.foto) + '">' : 'PAS FOTO<br>3 x 4 cm') + '</div></div></div>' +
-        '<div class="bag">II. DATA ORANG TUA / WALI</div><table class="lbl">' + item(1, 'Nama Ayah Kandung', x.nama_ayah) + item(2, 'Pekerjaan Ayah', x.kerja_ayah) + item(3, 'Nama Ibu Kandung', x.nama_ibu) + item(4, 'Pekerjaan Ibu', x.kerja_ibu) +
-        item(5, 'Nama Wali', x.nama_wali) + item(6, 'Pekerjaan Wali', x.kerja_wali) + item(7, 'No. HP / WhatsApp', x.hp_ortu) + '</table>' +
-        '<div class="bag">III. TINGGI, BERAT BADAN & KESEHATAN</div><table class="kecil"><tr><th>Fisik</th><th>Semester Ganjil</th><th>Semester Genap</th><th>Tahun Pelajaran</th></tr>' +
-        '<tr><td>Tinggi Badan</td><td class="tengah">' + (x.tinggi_ganjil ? esc(x.tinggi_ganjil) + ' cm' : '-') + '</td><td class="tengah">' + (x.tinggi_genap ? esc(x.tinggi_genap) + ' cm' : '-') + '</td><td class="tengah">' + esc(x.kes_tahun || d.ta) + '</td></tr>' +
-        '<tr><td>Berat Badan</td><td class="tengah">' + (x.berat_ganjil ? esc(x.berat_ganjil) + ' kg' : '-') + '</td><td class="tengah">' + (x.berat_genap ? esc(x.berat_genap) + ' kg' : '-') + '</td><td class="tengah">' + esc(x.kes_tahun || d.ta) + '</td></tr></table>' +
-        '<table class="kecil"><tr><th>No</th><th>Aspek Kesehatan</th><th>Hasil / Keterangan</th></tr><tr><td class="tengah">1</td><td>Pendengaran</td><td>' + esc(x.pendengaran || 'Baik') + '</td></tr><tr><td class="tengah">2</td><td>Penglihatan</td><td>' + esc(x.penglihatan || 'Baik') + '</td></tr><tr><td class="tengah">3</td><td>Gigi</td><td>' + esc(x.gigi || 'Baik') + '</td></tr></table></div>' +
-        '<div class="hal"><table class="tanpa-garis"><tr><td>NAMA: <b>' + esc(x.nama) + '</b></td><td>KELAS: <b>' + esc(r.nama) + '</b></td><td>NIS: <b>' + esc(x.nis || '-') + '</b></td><td>NISN: <b>' + esc(x.nisn || '-') + '</b></td></tr></table>' +
-        '<div class="bag">IV. REKAPITULASI HASIL BELAJAR</div><table class="kecil"><tr><th rowspan="2">No</th><th rowspan="2">Mata Pelajaran</th><th colspan="2">Semester 1 (Ganjil)</th><th colspan="2">Semester 2 (Genap)</th></tr><tr><th>Nilai</th><th>Predikat</th><th>Nilai</th><th>Predikat</th></tr>' +
-        mapel.map(function (m, i) { return '<tr><td class="tengah">' + (i + 1) + '</td><td>' + esc(m) + '</td><td class="tengah">' + esc(v(s1, m)) + '</td><td class="tengah">' + predikat(s1.nilai[m]) + '</td><td class="tengah">' + esc(v(s2, m)) + '</td><td class="tengah">' + predikat(s2.nilai[m]) + '</td></tr>'; }).join('') +
-        '<tr class="total"><td colspan="2">RATA-RATA</td><td class="tengah">' + (r1 || '-') + '</td><td class="tengah">' + predikat(r1) + '</td><td class="tengah">' + (r2 || '-') + '</td><td class="tengah">' + predikat(r2) + '</td></tr></table>' +
-        '<div class="grid2"><div>' + ekstra(s1.ekstra, 'EKSTRAKURIKULER SEMESTER 1') + '</div><div>' + ekstra(s2.ekstra, 'EKSTRAKURIKULER SEMESTER 2') + '</div></div>' +
-        '<div class="bag">V. KETIDAKHADIRAN & KEPUTUSAN</div><div class="grid2">' + [s1, s2].map(function (o, i) { return '<div><table class="kecil"><tr><th colspan="2">KETIDAKHADIRAN SEMESTER ' + (i + 1) + '</th></tr><tr><td>Sakit</td><td class="tengah">' + (o.sakit || 0) + ' hari</td></tr><tr><td>Izin</td><td class="tengah">' + (o.izin || 0) + ' hari</td></tr><tr><td>Tanpa keterangan</td><td class="tengah">' + (o.alpha || 0) + ' hari</td></tr></table></div>'; }).join('') + '</div>' +
-        '<div class="ket"><b>KEPUTUSAN AKHIR TAHUN AJARAN:</b> ' + esc(s2.keputusan ? 'Peserta didik dinyatakan ' + s2.keputusan.toUpperCase() + '.' : 'Berdasarkan hasil pencapaian akademik dan kehadiran, peserta didik dinyatakan ............................') + '</div>' +
-        Cetak.ttd(s, CetakSiswa.ttdWali(r)) + '</div>';
+        item(12, 'Rombongan Belajar', 'Kelas ' + r.nama, true) + item(13, 'Alamat Tempat Tinggal', x.alamat) + '</table>' +
+        '<div class="foto4" style="height:53mm">' + (x.foto ? '<img src="' + esc(x.foto) + '" alt="">' : 'PAS FOTO<br>4 X 6 CM') + '</div></div></div>' +
+        '<div class="pn"><div class="pn-k"><span>II. DATA ORANG TUA / WALI PESERTA DIDIK</span></div><div class="pn-i"><table class="tb">' +
+        item(1, 'Nama Ayah Kandung', String(x.nama_ayah || '').toUpperCase(), true) + item(2, 'Pekerjaan Ayah', x.kerja_ayah) + item(3, 'Nama Ibu Kandung', String(x.nama_ibu || '').toUpperCase(), true) + item(4, 'Pekerjaan Ibu', x.kerja_ibu) +
+        item(5, 'Alamat Orang Tua', x.alamat_ortu || x.alamat) + (x.nama_wali ? item(6, 'Nama Wali', x.nama_wali, true) + item(7, 'Pekerjaan Wali', x.kerja_wali) + '<tr><td class="lb">8. No. HP / WhatsApp Ortu</td><td class="tt">:</td><td class="mono">' + isi(x.hp_ortu) + '</td></tr>' :
+          '<tr><td class="lb">6. No. HP / WhatsApp Ortu</td><td class="tt">:</td><td class="mono">' + isi(x.hp_ortu) + '</td></tr>') + '</table></div></div>' +
+        '<div class="pn"><div class="pn-k"><span>III. TINGGI DAN BERAT BADAN SERTA KONDISI KESEHATAN PESERTA DIDIK</span></div><div class="pn-i"><table class="tb"><tr><th style="text-align:left;width:36%">Fisik Peserta Didik</th><th>Semester Ganjil</th><th>Semester Genap</th><th>Tahun Pelajaran</th></tr>' +
+        '<tr><td class="b">Tinggi Badan</td><td class="c b">' + cm(x.tinggi_ganjil, 'cm') + '</td><td class="c b">' + cm(x.tinggi_genap, 'cm') + '</td><td class="c">' + tahun + '</td></tr>' +
+        '<tr><td class="b">Berat Badan</td><td class="c b">' + cm(x.berat_ganjil, 'Kg') + '</td><td class="c b">' + cm(x.berat_genap, 'Kg') + '</td><td class="c">' + tahun + '</td></tr></table>' +
+        '<table class="tb" style="margin-top:1.5mm"><tr><th style="width:7%">No</th><th style="text-align:left;width:29%">Aspek Kesehatan</th><th style="text-align:left">Hasil / Keterangan Kesehatan</th><th style="width:24%">Tahun Pelajaran</th></tr>' +
+        [['Pendengaran', x.pendengaran || 'Baik / Normal'], ['Penglihatan', x.penglihatan || 'Baik / Normal'], ['Gigi', x.gigi || 'Baik / Sehat']].map(function (a, i) { return '<tr><td class="c b">' + (i + 1) + '</td><td class="b">' + a[0] + '</td><td>' + esc(a[1]) + '</td><td class="c">' + tahun + '</td></tr>'; }).join('') + '</table></div></div></div>';
+      var hal2 = '<div class="bi"><div class="strip"><span>NAMA SISWA: <b>' + esc(String(x.nama || '').toUpperCase()) + '</b> &nbsp; KELAS: <b>' + esc(r.nama) + '</b></span><span>NIS: <span class="mono">' + isi(x.nis) + '</span> &nbsp;NISN: <span class="mono">' + isi(x.nisn) + '</span></span></div>' +
+        '<div class="pn" style="margin-top:2mm"><div class="pn-k"><span>IV. REKAPITULASI HASIL BELAJAR (NILAI AKADEMIK &amp; EKSTRAKURIKULER)</span></div><div class="pn-i"><table class="tb"><tr><th rowspan="2" style="width:6%">No</th><th rowspan="2" style="text-align:left">Mata Pelajaran</th><th colspan="2">Semester 1 (Ganjil)</th><th colspan="2">Semester 2 (Genap)</th></tr><tr><th style="width:10%">Nilai</th><th style="width:10%">Predikat</th><th style="width:10%">Nilai</th><th style="width:10%">Predikat</th></tr>' +
+        mapel.map(function (m, i) { return '<tr><td class="c b">' + (i + 1) + '</td><td>' + esc(m) + '</td><td class="c b">' + esc(v(s1, m)) + '</td><td class="c b">' + predikat(s1.nilai[m]) + '</td><td class="c b">' + esc(v(s2, m)) + '</td><td class="c b">' + predikat(s2.nilai[m]) + '</td></tr>'; }).join('') +
+        '<tr><td colspan="2" class="r b">RATA-RATA AKADEMIK</td><td class="c b" style="color:#1e3a8a">' + (r1 || '-') + '</td><td class="c b">' + predikat(r1) + '</td><td class="c b" style="color:#14532d">' + (r2 || '-') + '</td><td class="c b">' + predikat(r2) + '</td></tr></table>' +
+        '<div class="sub-k">KEGIATAN EKSTRAKURIKULER PESERTA DIDIK</div><div class="dua-bi">' + ekstra(s1.ekstra || [], 'EKSTRAKURIKULER SEMESTER 1') + ekstra(s2.ekstra || [], 'EKSTRAKURIKULER SEMESTER 2') + '</div></div></div>' +
+        '<div class="pn"><div class="pn-k"><span>V. KETIDAKHADIRAN &amp; KEPUTUSAN KENAIKAN KELAS / KELULUSAN</span></div><div class="pn-i"><div class="dua-bi" style="margin-top:0">' + [s1, s2].map(function (o, i) {
+          return '<table class="tb"><tr><th colspan="2">KETIDAKHADIRAN SEMESTER ' + (i + 1) + '</th></tr><tr><td class="b">Sakit</td><td class="r b" style="width:28%">' + (o.sakit || 0) + ' Hari</td></tr><tr><td class="b">Izin</td><td class="r b">' + (o.izin || 0) + ' Hari</td></tr><tr><td class="b">Tanpa Keterangan</td><td class="r b">' + (o.alpha || 0) + ' Hari</td></tr></table>';
+        }).join('') + '</div><div class="kep">KEPUTUSAN AKHIR TAHUN AJARAN: Berdasarkan hasil pencapaian akademik dan kehadiran, peserta didik dinyatakan <u>' + esc(s2.keputusan ? String(s2.keputusan).toUpperCase() : 'LULUS / NAIK KELAS') + '</u>.</div></div></div>' +
+        '<div class="ttd-bi"><div><div class="jb">Wali Kelas ' + esc(r.nama) + '</div><div>&nbsp;</div><div class="rg"></div><div class="nm">( ' + esc(String(r.wali_nama || '..............................').toUpperCase()) + ' )</div><div>NIP. ' + esc(r.wali_nip || '-') + '</div></div>' +
+        '<div><div>' + esc(s.tempat_cetak || s.kota || '') + ', ' + esc(s.tanggal_cetak || Fmt.hariIni()) + '</div><div class="jb">Kepala ' + esc(s.nama) + '</div><div class="rg"></div><div class="nm">' + esc(String(s.kepsek_nama || '').toUpperCase()) + '</div><div>NIP. ' + esc(s.kepsek_nip || '-') + '</div></div></div></div>';
+      return hal1 + hal2;
     });
-    Cetak.buka('Lembar Induk ' + r.nama, '<style>' + CetakSiswa.css + '</style>' + hal.join(''));
+    Cetak.buka('Lembar Induk ' + r.nama, '<style>' + CetakSiswa.cssInduk + '</style>' + hal.join(''));
   },
   mutasi: function (s, d, masuk, keluar, rk, bulan) {
     var periode = bulan ? BULAN[+bulan.slice(5) - 1].toUpperCase() + ' ' + bulan.slice(0, 4) + ' (TA ' + d.ta + ')' : 'KESELURUHAN DATA (TA ' + d.ta + ')';
