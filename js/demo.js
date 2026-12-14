@@ -4,7 +4,7 @@
    meniru doPost GAS: batch, _sesudah, ms, v, dan latensi jaringan.
    ========================================================================== */
 var Demo = (function () {
-  var KUNCI = 'aksara_demo_db_v5', KSEC = 'aksara_demo_secret';
+  var KUNCI = 'aksara_demo_db_v6', KSEC = 'aksara_demo_secret';
   /* Penyimpanan aman: bila localStorage diblokir (mis. bingkai pratinjau), pakai memori */
   var MEM = {}, LS = {
     get: function (k) { try { return localStorage.getItem(k); } catch (e) { return MEM[k] === undefined ? null : MEM[k]; } },
@@ -140,6 +140,7 @@ var Demo = (function () {
         { id: CC.id('M'), ta: TA, tipe: 'masuk', no_urut: 1, tanggal: Y + '-08-04', siswa_id: sm.id, nama: sm.nama, jk: sm.jk, nis: sm.nis, rombel: rombel[0].nama, asal_sekolah: 'SMAN 1 Larantuka', asal_nis: '1187', asal_kelas: 'X-2', tgl_setuju: Y + '-08-01', no_setuju: '421.3/115/SMA.1/' + Y, dibuat: CC.waktu() },
         { id: CC.id('M'), ta: TA, tipe: 'keluar', no_urut: 1, tanggal: Y + '-10-11', siswa_id: 'S-klara', nama: 'KLARA DONI', jk: 'P', nis: '2399', rombel: rombel[4].nama, no_surat_pindah: '421.3/201/SMA.1/' + Y, ket_pindah: 'Ikut orang tua ke Kupang (SMAN 3 Kupang)', dibuat: CC.waktu() }
       ]);
+      seedDispensasi(TA, Y, siswa, rombel);
       seedPerpus(siswa);
       var ctx = { user: { id: '-', nama: 'Sistem' } };
       CC.audit(ctx, 'demo.seed', 'Data contoh mode demo dibuat');
@@ -193,6 +194,33 @@ var Demo = (function () {
     var ul = {}; keluar.forEach(function (x) { var aw = x.no_bukti.slice(0, 12); x.no_bukti = aw + ('000' + (ul[aw] = (ul[aw] || 0) + 1)).slice(-4); });
     db.insert('PENGELUARAN', keluar);
     CC.setCfg('notif', { wa_aktif: true });            // demo: WA aktif agar alur antrean terlihat (pengiriman disimulasikan)
+  }
+  /* Dispensasi & beasiswa (v2.5): No. KK, saudara kandung, beberapa penerima */
+  function seedDispensasi(TA, Y, siswa, rombel) {
+    var db = CC.env.db, tk = {}; rombel.forEach(function (r) { tk[r.id] = r.tingkat; });
+    siswa.forEach(function (s, i) { db.update('SISWA', s.id, { no_kk: '530618' + String(1000000000 + i * 7919).slice(-10) }); });
+    var kr = {}; db.all('KRITERIA_DISP').forEach(function (k) { kr[k.jenis] = k; });
+    var x = siswa.filter(function (s) { return tk[s.rombel_id] === 'X'; }), xii = siswa.filter(function (s) { return tk[s.rombel_id] === 'XII'; }), xi = siswa.filter(function (s) { return tk[s.rombel_id] === 'XI'; });
+    /* kakak (XII) & adik (X) satu KK; kakak sudah menerima keringanan saudara → adik akan diblokir */
+    var kakak = xii[2], adik = x[5], kk1 = db.get('SISWA', kakak.id).no_kk;
+    db.update('SISWA', adik.id, { no_kk: kk1, nama_ayah: kakak.nama_ayah, nama_ibu: kakak.nama_ibu });
+    /* Klara (pindah) memegang hak saudara; adiknya di XI bisa menerima lewat "Pindahkan hak" */
+    var adik2 = xi[4]; db.update('SISWA', 'S-klara', { no_kk: db.get('SISWA', adik2.id).no_kk, nama_ayah: adik2.nama_ayah, nama_ibu: adik2.nama_ibu });
+    var tSpp = { id: 'F-spp', nama: 'SPP' }, tKom = { id: 'F-komite', nama: 'Uang Komite' }, tUj = { id: 'F-ujian', nama: 'Ujian Semester Ganjil' };
+    var buat = function (s, k, tarif, mulai, sk, cat) {
+      if (!k) return;
+      var r = db.get('SISWA', s.id) || s;
+      return { id: CC.id('DS'), siswa_id: s.id, siswa_nama: r.nama, kriteria_id: k.id, kriteria_nama: k.nama, jenis: k.jenis, tipe: k.tipe, nilai: k.nilai, satu_keluarga: k.satu_keluarga, tarif_json: JSON.stringify(tarif),
+        mulai: mulai, sampai: '', no_sk: sk, lampiran: '', catatan: cat || '', status: 'aktif', keluarga: CC.kunciKeluarga(r), dibuat: CC.waktu(), oleh: 'Herlina Elbethin Bte Toni', diubah: CC.waktu(), akhir_alasan: '', pindah_dari: '' };
+    };
+    var rows = [
+      buat(siswa[0], kr.yatim, [tSpp, tKom, tUj], Y + '-10-01', '421.3/045/SMA.1/' + Y, 'Ayah meninggal Sept ' + Y),
+      buat(x[1], kr.akademik, [tSpp], Y + '-07-01', '421.3/031/SMA.1/' + Y, 'Juara 1 OSN Kabupaten'),
+      buat(xi[7], kr.non_akademik, [tSpp, tUj], Y + '-08-01', '421.3/038/SMA.1/' + Y, 'Juara 2 lomba paduan suara'),
+      buat(kakak, kr.saudara, [tSpp], Y + '-07-01', '421.3/032/SMA.1/' + Y, 'Adik juga bersekolah di sini'),
+      buat({ id: 'S-klara' }, kr.saudara, [tSpp], Y + '-07-01', '421.3/033/SMA.1/' + Y, '')
+    ].filter(Boolean);
+    db.insert('DISPENSASI', rows);
   }
   /* Perpustakaan: katalog, guru/staf, peminjaman (aktif, terlambat, selesai) */
   function seedPerpus(siswa) {

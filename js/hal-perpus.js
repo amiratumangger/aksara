@@ -257,19 +257,33 @@ Router.daftar('sirkulasi', {
   }
 });
 function halPinjamkan(ctx, ang, buku, cfg, kepala) {
-  var st = ctx.st, semua = ang.siswa.concat(ang.lain.filter(function (a) { return a.aktif; }));
+  var st = ctx.st, semua = ang.siswa.concat(ang.lain.filter(function (a) { return a.aktif; })), maks = Number(cfg.maks_pinjam) || 3;
   st.buku = st.buku || [];
   var orang = st.anggota ? semua.filter(function (a) { return a.id === st.anggota; })[0] : null;
-  ctx.el.innerHTML = kepala + '<div class="grid-dua"><div><div class="kartu"><h3>1. Anggota</h3><label class="cari">' + ikon('search') + '<input id="cari-ang" placeholder="Nama, NIS, atau NIP…" autocomplete="off"></label><div id="hasil-ang" class="hasil-cari"></div><div id="ang-terpilih"></div></div>' +
-    '<div class="kartu"><h3>2. Buku</h3><label class="cari">' + ikon('search') + '<input id="cari-buku" placeholder="Kode atau judul buku…" autocomplete="off"></label><div id="hasil-buku" class="hasil-cari"></div></div></div>' +
-    '<div class="kolom-samping lekat-atas"><div class="kartu" id="ringkas-pinjam"></div></div></div>';
+  var langkah = function (no, judul, sub, isi) { return '<section class="kartu langkah-pinjam"><div class="lp-kepala"><span class="lp-no">' + no + '</span><div><h3>' + judul + '</h3><small>' + sub + '</small></div></div>' + isi + '</section>'; };
+  ctx.el.innerHTML = kepala + '<div class="pinjam-grid"><div class="pinjam-kiri">' +
+    langkah(1, 'Anggota', 'Cari siswa, guru, atau staf yang meminjam', '<div id="cari-ang-blok"><label class="cari lebar">' + ikon('search') + '<input id="cari-ang" placeholder="Ketik nama, NIS, atau NIP…" autocomplete="off"></label><div id="hasil-ang" class="hasil-cari"></div></div><div id="ang-terpilih"></div>') +
+    langkah(2, 'Buku', 'Cari kode atau judul, lalu klik untuk menambahkan', '<label class="cari lebar">' + ikon('search') + '<input id="cari-buku" placeholder="Ketik kode atau judul buku…" autocomplete="off"></label><div id="hasil-buku" class="hasil-cari"></div><div id="buku-terpilih"></div>') +
+    '</div><aside class="kartu ringkas-pinjam lekat-atas" id="ringkas-pinjam"></aside></div>';
+  var tglKembali = function () { var n = Math.max(1, Math.min(60, Number(st.lama || cfg.lama_pinjam) || 7)), d = new Date(); d.setDate(d.getDate() + n); return d; };
+  var iso = function (d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
   var gambarRingkas = function () {
-    var el = $('#ringkas-pinjam', ctx.el), bk = st.buku.map(function (id) { return buku.filter(function (b) { return b.id === id; })[0]; }).filter(Boolean);
-    $('#ang-terpilih', ctx.el).innerHTML = orang ? '<div class="kartu-siswa"><div class="avatar">' + esc(orang.nama.charAt(0)) + '</div><div><b>' + esc(orang.nama) + '</b><small class="blok">' + esc(orang.ket) + ' · ' + esc(orang.no || '-') + '</small><small class="blok">' + (orang.pinjam ? UI.lencana('Sedang meminjam ' + orang.pinjam + ' buku', 'oranye') : 'Tidak ada pinjaman aktif') + '</small></div><button class="btn-ikon" data-lepas-ang>' + ikon('x') + '</button></div>' : '';
-    el.innerHTML = '<h3>Ringkasan</h3>' + (orang ? '<p><b>' + esc(orang.nama) + '</b></p>' : '<p class="redup">Pilih anggota.</p>') +
-      (bk.length ? '<div class="daftar-keranjang">' + bk.map(function (b) { return '<div class="item-keranjang dua"><div><b>' + esc(b.judul) + '</b><small class="blok redup">' + esc(b.kode) + ' · sisa ' + b.tersedia + '</small></div><button class="btn-ikon" data-lepas-buku="' + b.id + '">' + ikon('x') + '</button></div>'; }).join('') + '</div>' : '<p class="redup">Belum ada buku dipilih.</p>') +
-      '<div class="form-grid"><label class="fld setengah"><span>Lama (hari)</span><input type="number" id="lama" min="1" max="60" value="' + (st.lama || cfg.lama_pinjam) + '"></label><label class="fld setengah"><span>Maks. per anggota</span><input readonly value="' + cfg.maks_pinjam + ' buku"></label></div>' +
-      '<button class="btn utama penuh besar" data-pinjamkan' + (orang && bk.length ? '' : ' disabled') + '>' + ikon('check') + 'Pinjamkan ' + (bk.length || '') + ' buku</button>';
+    var bk = st.buku.map(function (id) { return buku.filter(function (b) { return b.id === id; })[0]; }).filter(Boolean), sedang = orang ? Number(orang.pinjam || 0) : 0, lewat = orang && sedang + bk.length > maks;
+    $('#cari-ang-blok', ctx.el).hidden = !!orang;
+    $('#ang-terpilih', ctx.el).innerHTML = orang ? '<div class="anggota-terpilih"><div class="avatar">' + esc(orang.nama.charAt(0)) + '</div><div class="at-isi"><b>' + esc(orang.nama) + '</b><small>' + esc(orang.ket) + ' · ' + esc(orang.no || '-') + '</small>' +
+      (sedang ? UI.lencana('Sedang meminjam ' + sedang + ' buku', 'oranye') : UI.lencana('Tidak ada pinjaman aktif', 'hijau')) + '</div><button class="btn sekunder kecil" data-lepas-ang>' + ikon('swap') + 'Ganti</button></div>' : '';
+    $('#buku-terpilih', ctx.el).innerHTML = bk.length ? '<div class="daftar-buku-pinjam">' + bk.map(function (b, i) {
+      return '<div class="buku-pinjam"><span class="bp-no">' + (i + 1) + '</span><div class="bp-isi"><b>' + esc(b.judul) + '</b><small>' + esc(b.kode) + (b.pengarang ? ' · ' + esc(b.pengarang) : '') + ' · sisa ' + b.tersedia + '</small></div><button class="btn-ikon" data-lepas-buku="' + b.id + '" aria-label="Buang">' + ikon('x') + '</button></div>';
+    }).join('') + '</div>' : '<div class="kosong-mini">' + ikon('book') + '<span>Belum ada buku dipilih.</span></div>';
+    var baris = function (l, v) { return '<div class="rp-baris"><span>' + l + '</span><b>' + v + '</b></div>'; };
+    $('#ringkas-pinjam', ctx.el).innerHTML = '<div class="kartu-kepala"><h3>Ringkasan</h3></div>' +
+      baris('Anggota', orang ? esc(orang.nama) : '<i class="redup">belum dipilih</i>') +
+      baris('Jumlah buku', bk.length + ' <small class="redup">/ maks. ' + maks + '</small>') +
+      baris('Tanggal pinjam', esc(Fmt.tglPendek(iso(new Date())))) +
+      '<label class="rp-baris rp-lama"><span>Lama pinjam</span><span class="rp-input"><input type="number" id="lama" min="1" max="60" value="' + esc(String(st.lama || cfg.lama_pinjam)) + '"> hari</span></label>' +
+      baris('Jatuh tempo', '<span id="rp-tempo">' + esc(Fmt.tglPendek(iso(tglKembali()))) + '</span>') +
+      (lewat ? '<div class="pita-peringatan dalam">' + ikon('info') + '<span>Melebihi batas ' + maks + ' buku per anggota (sedang meminjam ' + sedang + ').</span></div>' : '') +
+      '<button class="btn utama penuh besar" data-pinjamkan' + (orang && bk.length ? '' : ' disabled') + '>' + ikon('check') + (bk.length ? 'Pinjamkan ' + bk.length + ' buku' : 'Pinjamkan') + '</button>';
   };
   gambarRingkas();
   var pasangCari = function (inp, kotak, sumber, teks, baris) {
@@ -281,14 +295,14 @@ function halPinjamkan(ctx, ang, buku, cfg, kepala) {
   };
   pasangCari('#cari-ang', '#hasil-ang', function () { return semua; }, function (a) { return a.nama + ' ' + a.no; },
     function (a) { return '<button class="item-cari" data-ang="' + a.id + '"><b>' + esc(a.nama) + '</b><small>' + esc(a.ket) + ' · ' + esc(a.no || '-') + (a.pinjam ? ' · pinjam ' + a.pinjam : '') + '</small></button>'; });
-  pasangCari('#cari-buku', '#hasil-buku', function () { return buku; }, function (b) { return b.kode + ' ' + b.judul + ' ' + b.pengarang; },
+  pasangCari('#cari-buku', '#hasil-buku', function () { return buku.filter(function (b) { return st.buku.indexOf(b.id) < 0; }); }, function (b) { return b.kode + ' ' + b.judul + ' ' + b.pengarang; },
     function (b) { return '<button class="item-cari" data-buku="' + b.id + '"' + (b.tersedia ? '' : ' disabled') + '><b>' + esc(b.judul) + '</b><small>' + esc(b.kode) + ' · ' + (b.tersedia ? 'tersedia ' + b.tersedia : 'habis') + '</small></button>'; });
-  if (!orang) setTimeout(function () { var i = $('#cari-ang', ctx.el); if (i) i.focus(); }, 0);
+  setTimeout(function () { var i = $(orang ? '#cari-buku' : '#cari-ang', ctx.el); if (i) i.focus(); }, 0);
   ctx.on('click', '[data-ang]', function (e, b) { st.anggota = b.dataset.ang; orang = semua.filter(function (a) { return a.id === st.anggota; })[0]; $('#hasil-ang', ctx.el).innerHTML = ''; $('#cari-ang', ctx.el).value = ''; gambarRingkas(); $('#cari-buku', ctx.el).focus(); });
-  ctx.on('click', '[data-lepas-ang]', function () { st.anggota = ''; orang = null; gambarRingkas(); });
+  ctx.on('click', '[data-lepas-ang]', function () { st.anggota = ''; orang = null; gambarRingkas(); $('#cari-ang', ctx.el).focus(); });
   ctx.on('click', '[data-buku]', function (e, b) { if (st.buku.indexOf(b.dataset.buku) < 0) st.buku.push(b.dataset.buku); $('#hasil-buku', ctx.el).innerHTML = ''; $('#cari-buku', ctx.el).value = ''; gambarRingkas(); $('#cari-buku', ctx.el).focus(); });
   ctx.on('click', '[data-lepas-buku]', function (e, b) { st.buku = st.buku.filter(function (x) { return x !== b.dataset.lepasBuku; }); gambarRingkas(); });
-  ctx.on('input', '#lama', function (e, i) { st.lama = i.value; });
+  ctx.on('input', '#lama', function (e, i) { st.lama = i.value; var t = $('#rp-tempo', ctx.el); if (t) t.textContent = Fmt.tglPendek(iso(tglKembali())); });
   ctx.on('click', '[data-pinjamkan]', function (e, b) {
     b.disabled = true; b.classList.add('memuat');
     simpanLalu('pinjam.buat', { anggota_tipe: orang.tipe, anggota_id: orang.id, buku_ids: st.buku, lama: st.lama || cfg.lama_pinjam }, 'sirkulasi', [['pinjam.list', { status: 'aktif' }]])

@@ -126,7 +126,8 @@ Router.daftar('dasbor', {
       var h = '<div class="sapa"><div><h1>' + salam + ', ' + esc(b.me.nama.split(' ')[0]) + '</h1><p>' + esc(b.sekolah.nama) + ' · Tahun ajaran ' + esc(d.ta) + '</p></div>' +
         '<button class="btn sekunder" data-segarkan>' + ikon('refresh') + 'Segarkan</button></div>';
       h += '<div class="grid-kpi">' + d.kartu.map(function (k, i) {
-        return '<div class="kartu kpi ' + k.warna + (i === 0 ? ' pahlawan' : '') + '"><div class="kpi-ikon">' + ikon(k.ikon) + '</div><div><small>' + esc(k.judul) + '</small><b>' + (k.uang ? Fmt.rp(k.nilai) : Fmt.angka(k.nilai) + (k.persen ? '%' : '')) + '</b><span>' + esc(k.sub) + '</span></div></div>';
+        var ringkas = k.uang && Math.abs(k.nilai) >= 1e5;          // angka rupiah panjang diringkas agar tidak keluar kartu
+        return '<div class="kartu kpi ' + k.warna + (i === 0 ? ' pahlawan' : '') + '"><div class="kpi-ikon">' + ikon(k.ikon) + '</div><div class="kpi-isi"><small>' + esc(k.judul) + '</small><b' + (k.uang ? ' class="kpi-uang" title="' + esc(Fmt.rp(k.nilai)) + '"' : '') + '>' + (k.uang ? (ringkas ? Fmt.rpRingkas(k.nilai) : Fmt.rp(k.nilai)) : Fmt.angka(k.nilai) + (k.persen ? '%' : '')) + '</b>' + (ringkas ? '<span class="kpi-penuh">' + esc(Fmt.rp(k.nilai)) + '</span>' : '') + '<span>' + esc(k.sub) + '</span></div></div>';
       }).join('') + '</div>';
       var g = d.grafik || {}, baris = [];
       if (g.perRombel) baris.push('<div class="kartu lebar2"><div class="kartu-kepala"><h3>Siswa per rombel</h3></div>' + Grafik.batang(g.perRombel, [{ k: 'l', nama: 'Laki-laki', kelas: 's-biru' }, { k: 'p', nama: 'Perempuan', kelas: 's-merah' }], { tumpuk: true }) + '</div>');

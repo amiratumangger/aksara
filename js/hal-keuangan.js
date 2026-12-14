@@ -3,7 +3,7 @@
    Tarif Biaya. Satu loket untuk SPP bulanan dan biaya sekali bayar, kuitansi
    bernomor, jurnal harian, tunggakan, dan pengingat WhatsApp lewat antrean.
    ========================================================================== */
-aksiBaca('keluar.list keluar.kategori.list keluar.guru.list tarif.list spp.siswa trx.list tunggakan.list notif.pengaturan notif.antrean struk.get struk.riwayat');
+aksiBaca('disp.list disp.kriteria.list disp.rekap disp.cek keluar.list keluar.kategori.list keluar.guru.list tarif.list spp.siswa trx.list tunggakan.list notif.pengaturan notif.antrean struk.get struk.riwayat');
 
 var METODE = ['Tunai', 'Transfer', 'QRIS'];
 function namaBulanTA(ta, b) { var a = String(ta).split('/'); return BULAN[b - 1] + ' ' + (b >= 7 ? a[0] : a[1]); }
@@ -104,26 +104,30 @@ Router.daftar('loket', {
         var s = d.siswa;
         kiri += '<div class="kasir-siswa"><div class="ks-atas"><span class="ks-chip">Siswa terpilih</span><button class="btn ks-ganti" data-ganti>Ganti Siswa</button></div>' +
           '<h2>' + esc(s.nama) + '</h2><div class="ks-info">NIS: ' + esc(s.nis || '-') + ' <i>|</i> NISN: ' + esc(s.nisn || '-') + ' <i>|</i> Kelas: <b>' + esc(s.rombel) + '</b></div>' +
-          '<small class="ks-wa">' + (s.hp_ortu ? ikon('bell') + ' WA orang tua ' + esc(s.hp_ortu) : ikon('info') + ' Nomor WA orang tua belum diisi') + '</small>' + ikon('school', 'ks-hias') + '</div>';
+          '<small class="ks-wa">' + (s.hp_ortu ? ikon('bell') + ' WA orang tua ' + esc(s.hp_ortu) : ikon('info') + ' Nomor WA orang tua belum diisi') + '</small>' +
+          ((d.dispensasi || []).length ? '<div class="ks-disp">' + d.dispensasi.map(function (x) { return '<span>' + ikon('award') + '<b>' + esc(x.kriteria) + '</b> · ' + esc(x.label) + ' · ' + esc(x.tarif.join(', ')) + (x.sampai ? ' · s.d. ' + esc(Fmt.tglPendek(x.sampai)) : '') + '</span>'; }).join('') + '</div>' : '') +
+          ikon('school', 'ks-hias') + '</div>';
         kiri += '<div class="kartu kasir-matriks">';
         if (!d.tarif.length) kiri += UI.kosong('Belum ada tarif untuk TA ' + d.ta, 'Atur di menu Tarif Biaya.', 'tag');
         else if (!tM) kiri += '<div class="km-kepala"><div><h3>Matriks Pelunasan</h3><small>Tidak ada tarif bulanan. Pilih tagihan sekali bayar lewat "Tambah Dana Lain" di form kasir.</small></div></div>';
         else {
+          var adaBebas = tM.bulan.some(function (b) { return b.potongan > 0; });
           kiri += '<div class="km-kepala"><div><h3>Matriks Pelunasan ' + esc(tM.nama) + ' Bulanan</h3><small>Klik bulan bertanda merah/kuning untuk memilih tagihan · ' + Fmt.rp(tM.nominal) + ' / bulan</small></div>' +
-            '<div class="km-legenda"><span><i class="l-lunas"></i>Lunas</span><span><i class="l-belum"></i>Belum</span><span><i class="l-kurang"></i>Kurang</span></div></div>' +
+            '<div class="km-legenda"><span><i class="l-lunas"></i>Lunas</span><span><i class="l-belum"></i>Belum</span><span><i class="l-kurang"></i>Kurang</span>' + (adaBebas ? '<span><i class="l-bebas"></i>Dispensasi</span>' : '') + '</div></div>' +
             (bulanan.length > 1 ? '<div class="tab-pil km-tab">' + bulanan.map(function (t) { return '<button data-tarif-m="' + t.id + '" class="' + (t.id === tM.id ? 'aktif' : '') + '">' + esc(t.nama) + '</button>'; }).join('') + '</div>' : '') +
             '<div class="matriks-bulan">' + tM.bulan.map(function (b) {
-              var k = tM.id + '|' + b.bulan, pilih = !!st.keranjang[k], kelas = b.sisa === 0 ? 'lunas' : b.dibayar > 0 ? 'kurang' : 'belum';
-              var label = pilih ? 'Dipilih' : b.sisa === 0 ? 'Lunas' : b.dibayar > 0 ? 'Kurang bayar' : 'Belum bayar';
-              return '<button class="tile-bulan ' + kelas + (pilih ? ' dipilih' : '') + '" data-tagih="' + k + '"' + (b.sisa === 0 ? ' disabled' : '') + ' title="' + esc(namaBulanTA(d.ta, b.bulan)) + '">' +
+              var k = tM.id + '|' + b.bulan, pilih = !!st.keranjang[k], bebas = b.bebas && !b.dibayar, kelas = bebas ? 'lunas bebas' : b.sisa === 0 ? 'lunas' : b.dibayar > 0 ? 'kurang' : 'belum';
+              var label = pilih ? 'Dipilih' : bebas ? 'Lunas (Bebas)' : b.sisa === 0 ? 'Lunas' : b.dibayar > 0 ? 'Kurang bayar' : 'Belum bayar';
+              var tag = b.tagihan === undefined ? tM.nominal : b.tagihan;
+              return '<button class="tile-bulan ' + kelas + (pilih ? ' dipilih' : '') + (b.potongan > 0 && !bebas ? ' potong' : '') + '" data-tagih="' + k + '"' + (b.sisa === 0 ? ' disabled' : '') + ' title="' + esc(namaBulanTA(d.ta, b.bulan) + (b.dispensasi ? ' · ' + b.dispensasi + ' (potongan ' + Fmt.rp(b.potongan) + ')' : '')) + '">' +
                 '<span class="tb-nama">' + BULAN[b.bulan - 1] + (pilih ? ikon('check') : '') + '</span><span class="tb-status">' + label + '</span>' +
-                '<span class="tb-nom">' + (b.dibayar > 0 && b.sisa > 0 ? 'Sisa: ' + Fmt.rp(b.sisa) : Fmt.rp(tM.nominal)) + '</span></button>';
+                '<span class="tb-nom">' + (bebas ? esc(b.dispensasi) : b.dibayar > 0 && b.sisa > 0 ? 'Sisa: ' + Fmt.rp(b.sisa) : (b.potongan > 0 ? '<s>' + Fmt.rp(tM.nominal) + '</s> ' : '') + Fmt.rp(tag)) + '</span></button>';
             }).join('') + '</div>';
         }
         kiri += '</div>';
         if (sekali.length) kiri += '<div class="kartu"><div class="kartu-kepala"><h3>Tagihan sekali bayar</h3></div><div class="daftar-sekali">' + sekali.map(function (t) {
-          return '<div class="baris-sekali"><span><b>' + esc(t.nama) + '</b><small class="blok redup">' + Fmt.rp(t.nominal) + (t.jatuh_tempo ? ' · jatuh tempo ' + esc(Fmt.tglPendek(t.jatuh_tempo)) : '') + '</small></span>' +
-            (t.sisa === 0 ? UI.lencana('Lunas', 'hijau') : t.dibayar ? UI.lencana('Sisa ' + Fmt.rp(t.sisa), 'kuning') : UI.lencana('Belum bayar', 'merah')) + '</div>';
+          return '<div class="baris-sekali"><span><b>' + esc(t.nama) + '</b><small class="blok redup">' + (t.potongan > 0 ? '<s>' + Fmt.rp(t.nominal) + '</s> ' + Fmt.rp(t.tagihan) + ' · ' + esc(t.dispensasi) : Fmt.rp(t.nominal)) + (t.jatuh_tempo ? ' · jatuh tempo ' + esc(Fmt.tglPendek(t.jatuh_tempo)) : '') + '</small></span>' +
+            (t.bebas && !t.dibayar ? UI.lencana('Lunas (Bebas)', 'teal') : t.sisa === 0 ? UI.lencana('Lunas', 'hijau') : t.dibayar ? UI.lencana('Sisa ' + Fmt.rp(t.sisa), 'kuning') : UI.lencana('Belum bayar', 'merah')) + '</div>';
         }).join('') + '</div></div>';
         kiri += '<div class="kartu"><div class="kartu-kepala"><h3>Riwayat pembayaran</h3></div>' + (d.riwayat.length ? tabel([{ judul: 'Tanggal' }, { judul: 'No. kuitansi' }, { judul: 'Rincian' }, { judul: 'Total', kelas: 'angka' }, { judul: '', kelas: 'aksi' }],
           d.riwayat.map(function (x) { return '<tr class="' + (x.batal ? 'batal' : '') + '"><td class="nowrap">' + esc(Fmt.tglPendek(x.tanggal)) + '</td><td class="nowrap">' + esc(x.no_kuitansi) + (x.batal ? ' ' + UI.lencana('Batal', 'merah') : '') + '</td><td><small>' + esc(x.items.map(function (i) { return i.label; }).join(', ')) + '</small></td><td class="angka">' + Fmt.rp(x.total) + '</td><td class="aksi"><button class="btn-ikon" data-kw="' + x.id + '" title="Kuitansi">' + ikon('print') + '</button>' + (x.batal ? '' : '<button class="btn-ikon bahaya" data-batal="' + x.id + '" title="Batalkan">' + ikon('x') + '</button>') + '</td></tr>'; })) : '<p class="redup">Belum ada pembayaran.</p>') + '</div>';
@@ -713,4 +717,250 @@ function formTarif(t, ta) {
     var f = Form.baca(el); f.id = t ? t.id : ''; f.ta = ta; f.bulanan = f.bulanan === '1';
     return simpanLalu('tarif.simpan', f, 'tarif').then(function () { UI.toast('Tarif tersimpan.'); Router.muatUlang(); return true; });
   } }] });
+}
+
+/* ========================================================================
+   DISPENSASI & BEASISWA (v2.5): penerima, kriteria, rekapitulasi
+   ======================================================================== */
+var JENIS_DISP = [['akademik', 'Beasiswa Akademik'], ['non_akademik', 'Beasiswa Non-Akademik'], ['yatim', 'Anak Yatim/Piatu'], ['saudara', 'Saudara Kandung (orang tua sama)'], ['lainnya', 'Lainnya']];
+function labelPot(tipe, nilai) { return tipe === 'nominal' ? Fmt.rp(nilai) : (Number(nilai) >= 100 ? 'Bebas 100%' : String(nilai).replace('.', ',') + '%'); }
+function lencanaDisp(x) {
+  if (x.status === 'batal') return UI.lencana('Dibatalkan', 'abu');
+  if (x.status === 'dipindah') return UI.lencana('Hak dipindah', 'ungu');
+  if (x.status === 'selesai') return UI.lencana('Berakhir', 'abu');
+  if (!x.berlaku) return x.mulai > hariIniISO() ? UI.lencana('Belum mulai', 'biru') : UI.lencana('Lewat masa', 'abu');
+  return UI.lencana('Berlaku', 'hijau');
+}
+Router.daftar('dispensasi', {
+  judul: 'Dispensasi & Beasiswa', kerangka: 'tabel',
+  muat: function (st) {
+    var tab = st.tab || 'penerima';
+    if (tab === 'kriteria') return [['disp.kriteria.list', {}]];
+    if (tab === 'rekap') return [['disp.rekap', { ta: st.ta || Sesi.boot.ta.aktif }]];
+    return [['disp.list', { status: 'semua' }], ['disp.kriteria.list', {}], ['siswa.list', { rombel_id: '', status: 'aktif' }], ['tarif.list', { ta: Sesi.boot.ta.aktif }]];
+  },
+  render: function (ctx) {
+    var st = ctx.st, tab = st.tab || 'penerima', m = this.muat(st);
+    return Promise.all(m.map(function (x) { return Q(x[0], x[1]); })).then(function (h) {
+      if (ctx.basi()) return;
+      var kepala = '<div class="tab-pil tab-besar">' + [['penerima', 'users', 'Penerima'], ['rekap', 'chart', 'Rekapitulasi'], ['kriteria', 'tag', 'Master kriteria']].map(function (t) {
+        return '<button data-tab="' + t[0] + '" class="' + (tab === t[0] ? 'aktif' : '') + '">' + ikon(t[1]) + t[2] + '</button>'; }).join('') + '</div>';
+      ctx.on('click', '[data-tab]', function (e, b) { st.tab = b.dataset.tab; Router.muatUlang(); });
+      if (tab === 'kriteria') return halKriteriaDisp(ctx, h[0], kepala);
+      if (tab === 'rekap') return halRekapDisp(ctx, h[0], kepala);
+      return halPenerimaDisp(ctx, h[0], h[1], h[2], h[3], kepala);
+    });
+  }
+});
+
+function halPenerimaDisp(ctx, rows, kriteria, siswa, tarif, kepala) {
+  var st = ctx.st, q = (st.q || '').toLowerCase(), f = st.f || 'berlaku';
+  var hitung = { berlaku: 0, semua: rows.length, selesai: 0 };
+  rows.forEach(function (x) { if (x.berlaku) hitung.berlaku++; else if (x.status !== 'aktif') hitung.selesai++; });
+  var tampil = rows.filter(function (x) {
+    if (f === 'berlaku' && !x.berlaku) return false;
+    if (f === 'selesai' && x.status === 'aktif') return false;
+    return !q || (x.siswa_nama + ' ' + x.nis + ' ' + x.rombel + ' ' + x.kriteria_nama + ' ' + x.no_sk).toLowerCase().indexOf(q) >= 0;
+  });
+  var h = kepala + '<div class="bilah-alat"><div class="kiri"><div class="tab-pil">' + [['berlaku', 'Berlaku'], ['selesai', 'Berakhir/batal'], ['semua', 'Semua']].map(function (t) {
+      return '<button data-f="' + t[0] + '" class="' + (f === t[0] ? 'aktif' : '') + '">' + t[1] + ' <small>' + hitung[t[0]] + '</small></button>'; }).join('') + '</div>' +
+    '<label class="cari">' + ikon('search') + '<input id="q" placeholder="Cari nama, rombel, kriteria, No. SK" value="' + esc(st.q || '') + '"></label></div>' +
+    '<div class="kanan"><button class="btn utama" data-tetapkan>' + ikon('plus') + 'Tetapkan penerima</button></div></div>';
+  if (!kriteria.length) h += '<div class="kartu catatan">' + ikon('bulb') + '<div><b>Belum ada kriteria keringanan.</b> Buka tab <a href="#" data-ke-kriteria>Master kriteria</a> lalu isi kriteria bawaan atau buat sendiri.</div></div>';
+  h += '<div class="kartu">' + tabel([{ judul: 'Siswa' }, { judul: 'Kriteria' }, { judul: 'Potongan' }, { judul: 'Tagihan dibebaskan' }, { judul: 'Masa berlaku' }, { judul: 'SK / catatan' }, { judul: 'Status' }, { judul: '', kelas: 'aksi' }],
+    tampil.map(function (x) {
+      return '<tr class="' + (x.status === 'batal' ? 'batal' : '') + '"><td class="kol-siswa"><b>' + esc(x.siswa_nama) + '</b><small class="blok redup">' + esc(x.rombel) + ' · NIS ' + esc(x.nis || '-') + (x.status_siswa !== 'aktif' ? ' · ' + esc(x.status_siswa) : '') + '</small></td>' +
+        '<td class="kol-kriteria">' + esc(x.kriteria_nama) + (x.satu_keluarga ? '<small class="blok redup">1 per keluarga</small>' : '') + '</td>' +
+        '<td class="nowrap"><b>' + esc(x.label) + '</b></td><td><div class="chip-daftar rapat">' + x.tarif.map(function (t) { return '<span class="chip">' + esc(t.nama) + '</span>'; }).join('') + '</div></td>' +
+        '<td class="nowrap">' + esc(Fmt.tglPendek(x.mulai)) + ' – ' + (x.sampai ? esc(Fmt.tglPendek(x.sampai)) : 'seterusnya') + '</td>' +
+        '<td class="kol-sk"><small>' + (x.no_sk ? 'SK ' + esc(x.no_sk) : '') + (x.lampiran ? ' <a class="tautan" href="' + esc(x.lampiran) + '" target="_blank" rel="noopener">lampiran</a>' : '') + (x.catatan ? '<span class="blok redup">' + esc(x.catatan) + '</span>' : '') + (x.akhir_alasan ? '<span class="blok redup">' + esc(x.akhir_alasan) + '</span>' : '') + '</small></td>' +
+        '<td>' + lencanaDisp(x) + '</td><td class="aksi">' + (x.status === 'aktif' ? '<button class="btn-ikon" data-ubah="' + x.id + '" title="Ubah">' + ikon('edit') + '</button><button class="btn-ikon" data-akhiri="' + x.id + '" title="Akhiri">' + ikon('clock') + '</button>' : '') +
+        (x.status !== 'batal' ? '<button class="btn-ikon bahaya" data-batal-disp="' + x.id + '" title="Batalkan (salah input)">' + ikon('x') + '</button>' : '') + '</td></tr>';
+    }), f === 'berlaku' ? 'Belum ada penerima dispensasi yang berlaku' : 'Tidak ada data') + '</div>';
+  ctx.el.innerHTML = h;
+  var cari = function (id) { return rows.filter(function (x) { return x.id === id; })[0]; };
+  ctx.on('click', '[data-f]', function (e, b) { st.f = b.dataset.f; Router.muatUlang(); });
+  ctx.on('input', '#q', debounce(function () { st.q = $('#q', ctx.el).value; Router.muatUlang(); }, 250));
+  ctx.on('click', '[data-ke-kriteria]', function (e) { e.preventDefault(); st.tab = 'kriteria'; Router.muatUlang(); });
+  ctx.on('click', '[data-tetapkan]', function () { formDispensasi(null, kriteria, siswa, tarif); });
+  ctx.on('click', '[data-ubah]', function (e, b) { formDispensasi(cari(b.dataset.ubah), kriteria, siswa, tarif); });
+  ctx.on('click', '[data-akhiri]', function (e, b) {
+    var x = cari(b.dataset.akhiri);
+    UI.modal({ judul: 'Akhiri dispensasi', isi: '<p class="teks"><b>' + esc(x.kriteria_nama) + '</b> untuk <b>' + esc(x.siswa_nama) + '</b> diakhiri. Potongan sampai tanggal berakhir tetap dihitung; tagihan sesudahnya kembali normal.</p>' +
+      Form.html([{ k: 'tanggal', label: 'Berakhir pada', tipe: 'date', bawaan: hariIniISO(), lebar: 'setengah' }, { k: 'alasan', label: 'Alasan', wajib: true, placeholder: 'Mis. nilai turun, sudah lulus, mengundurkan diri' }]),
+      tombol: [{ teks: 'Batal', kelas: 'sekunder', nilai: false }, { teks: 'Akhiri', kelas: 'utama', aksi: function (el) {
+        var v = Form.baca(el); return simpanLalu('disp.akhiri', { id: x.id, tanggal: v.tanggal, alasan: v.alasan }, 'dispensasi').then(function () { UI.toast('Dispensasi diakhiri.'); Router.muatUlang(); return true; });
+      } }] });
+  });
+  ctx.on('click', '[data-batal-disp]', function (e, b) {
+    var x = cari(b.dataset.batalDisp);
+    UI.modal({ judul: 'Batalkan penetapan', isi: '<p class="teks">Pakai ini bila penetapan <b>salah input</b>. Potongan untuk <b>' + esc(x.siswa_nama) + '</b> dihapus dari semua bulan sehingga tagihannya kembali penuh. Riwayat tetap tersimpan.</p>' +
+      Form.html([{ k: 'alasan', label: 'Alasan pembatalan', wajib: true }]),
+      tombol: [{ teks: 'Tutup', kelas: 'sekunder', nilai: false }, { teks: 'Batalkan penetapan', kelas: 'bahaya', aksi: function (el) {
+        return simpanLalu('disp.batal', { id: x.id, alasan: Form.baca(el).alasan }, 'dispensasi').then(function () { UI.toast('Penetapan dibatalkan.'); Router.muatUlang(); return true; });
+      } }] });
+  });
+}
+
+/* Form penetapan: pilih siswa (cari), kriteria, centang banyak tagihan, masa berlaku, SK */
+function formDispensasi(x, kriteria, siswa, tarif) {
+  var rb = petaRombel(), aktifK = kriteria.filter(function (k) { return k.aktif || (x && k.id === x.kriteria_id); });
+  if (!aktifK.length) return UI.toast('Buat kriteria keringanan dulu di tab Master kriteria.', 'galat');
+  var tarifAktif = tarif.filter(function (t) { return t.aktif; }), pilihT = {};
+  if (x) x.tarif.forEach(function (t) { var m = tarifAktif.filter(function (a) { return a.id === t.id || a.nama.toLowerCase() === t.nama.toLowerCase(); })[0]; pilihT[m ? m.id : t.id] = 1; if (!m) tarifAktif.push({ id: t.id, nama: t.nama, nominal: 0, bulanan: false, lama: true }); });
+  var siswaId = x ? x.siswa_id : '', cekTerakhir = null, pindah = false;
+  var isi = '<div class="form-grid">' +
+    '<label class="fld penuh"><span>Siswa <b class="wjb">*</b></span>' + (x ? '<input value="' + esc(x.siswa_nama + ' · ' + x.rombel) + '" readonly>' :
+      '<div class="kotak-cari dlm-form">' + ikon('search') + '<input id="cari-sw" placeholder="Ketik nama, NIS, atau NISN…" autocomplete="off"></div><div id="hasil-sw" class="hasil-cari"></div>') +
+    '<input type="hidden" name="siswa_id" value="' + esc(siswaId) + '"><em class="pesan-galat"></em></label>' +
+    '<label class="fld penuh"><span>Kriteria keringanan <b class="wjb">*</b></span><select name="kriteria_id"><option value="">-- Pilih kriteria --</option>' + aktifK.map(function (k) {
+      return '<option value="' + k.id + '"' + (x && x.kriteria_id === k.id ? ' selected' : '') + '>' + esc(k.nama) + ' · ' + esc(labelPot(k.tipe, k.nilai)) + (k.satu_keluarga ? ' · 1 per keluarga' : '') + '</option>'; }).join('') + '</select><em class="pesan-galat"></em></label>' +
+    '<div id="info-kel" class="penuh"></div>' +
+    '<div class="fld penuh" data-fld="tarif_ids"><span>Tagihan yang diberi keringanan <b class="wjb">*</b> <small class="redup">(boleh lebih dari satu)</small></span><div class="cek-tagihan">' +
+      (tarifAktif.length ? tarifAktif.map(function (t) { return '<label class="cek-kartu"><input type="checkbox" data-tarif="' + t.id + '"' + (pilihT[t.id] ? ' checked' : '') + '><span><b>' + esc(t.nama) + '</b><small>' + (t.lama ? 'dari TA lain' : Fmt.rp(t.nominal) + (t.bulanan ? ' / bulan' : ' sekali')) + '</small></span></label>'; }).join('') : '<p class="redup">Belum ada tarif di TA aktif. Atur di menu Tarif Biaya.</p>') +
+    '</div><em class="pesan-galat"></em></div>' +
+    '<div id="pratinjau-pot" class="penuh"></div>' +
+    '</div>' + Form.html([
+      { k: 'mulai', label: 'Berlaku mulai', tipe: 'date', wajib: true, lebar: 'setengah', bawaan: x ? x.mulai : hariIniISO().slice(0, 8) + '01' },
+      { k: 'sampai', label: 'Berlaku sampai', tipe: 'date', lebar: 'setengah', bantuan: 'Kosongkan bila tanpa batas', bawaan: x ? x.sampai : '' },
+      { k: 'no_sk', label: 'Nomor SK / surat keterangan', lebar: 'setengah', placeholder: '421.3/012/SMA.1/2026', bawaan: x ? x.no_sk : '' },
+      { k: 'lampiran', label: 'Tautan lampiran SK (Google Drive)', lebar: 'setengah', placeholder: 'https://drive.google.com/…', bawaan: x ? x.lampiran : '' },
+      { k: 'catatan', label: 'Catatan', tipe: 'textarea', baris: 2, bawaan: x ? x.catatan : '' }
+    ]);
+  return UI.modal({ judul: x ? 'Ubah dispensasi · ' + x.siswa_nama : 'Tetapkan penerima dispensasi', lebar: 'lebar', isi: isi,
+    saatBuka: function (el) {
+      var selK = $('[name=kriteria_id]', el), info = $('#info-kel', el), pv = $('#pratinjau-pot', el);
+      var kSel = function () { return kriteria.filter(function (k) { return k.id === selK.value; })[0]; };
+      var pratinjau = function () {
+        var k = kSel(), tt = tarifAktif.filter(function (t) { return $('[data-tarif="' + t.id + '"]', el).checked && !t.lama; });
+        if (!k || !tt.length) { pv.innerHTML = ''; return; }
+        pv.innerHTML = '<div class="pratinjau-pot">' + tt.map(function (t) {
+          var p = k.tipe === 'nominal' ? Math.min(t.nominal, k.nilai) : Math.round(t.nominal * Math.min(100, k.nilai) / 100), sisa = t.nominal - p;
+          return '<div><span>' + esc(t.nama) + (t.bulanan ? ' / bulan' : '') + '</span><span><s>' + Fmt.rp(t.nominal) + '</s> → <b>' + (sisa === 0 ? 'Lunas (Bebas)' : Fmt.rp(sisa)) + '</b></span></div>';
+        }).join('') + '</div>';
+      };
+      var cekKel = function () {
+        var k = kSel(), sid = $('[name=siswa_id]', el).value; pindah = false;
+        if (!k || !sid) { info.innerHTML = ''; return; }
+        if (!k.satu_keluarga) { info.innerHTML = ''; return; }
+        info.innerHTML = '<p class="redup kecil">Memeriksa data keluarga…</p>';
+        Q('disp.cek', { siswa_id: sid, id: x ? x.id : '' }).then(function (c) {
+          cekTerakhir = c;
+          if (!c.kunci) { info.innerHTML = '<div class="pita-peringatan dalam merah">' + ikon('info') + '<span><b>No. KK dan nama orang tua kosong.</b> Aturan 1 siswa per keluarga tidak bisa diperiksa. Lengkapi No. KK ' + esc(c.siswa.nama) + ' di Buku Induk dulu.</span></div>'; return; }
+          var lain = c.pemegang.filter(function (p) { return !p.sendiri; }), aktif = lain.filter(function (p) { return p.aktif; });
+          var sdr = c.saudara.length ? 'Saudara terdaftar: ' + c.saudara.map(function (s) { return esc(s.nama) + ' (' + esc(s.rombel) + (s.status !== 'aktif' ? ', ' + esc(s.status) : '') + ')'; }).join(', ') + '.' : 'Tidak ada saudara lain yang terdaftar.';
+          var dasar = 'Dicocokkan berdasarkan <b>' + esc(c.dasar) + '</b>' + (c.dasar === 'No. KK' ? '' : ' karena No. KK kosong. Sebaiknya lengkapi No. KK di Buku Induk') + '. ';
+          if (aktif.length) info.innerHTML = '<div class="pita-peringatan dalam merah">' + ikon('lock') + '<span><b>Diblokir.</b> Keringanan keluarga ini sudah diterima <b>' + esc(aktif[0].nama) + '</b> (' + esc(aktif[0].rombel) + ') yang masih aktif. Maksimal 1 siswa aktif per keluarga. ' + dasar + '</span></div>';
+          else if (lain.length) {
+            info.innerHTML = '<div class="pita-peringatan dalam">' + ikon('swap') + '<span>Hak keringanan keluarga ini masih tercatat pada <b>' + esc(lain[0].nama) + '</b> yang sudah <b>' + esc(lain[0].status_siswa) + '</b>. ' + dasar +
+              '<label class="cek"><input type="checkbox" id="pindah-hak"> <span>Pindahkan hak ke ' + esc(c.siswa.nama) + ' (penetapan lama otomatis berakhir dan tercatat di Audit)</span></label></span></div>';
+            $('#pindah-hak', el).addEventListener('change', function (e) { pindah = e.target.checked; });
+          } else info.innerHTML = '<div class="pita-peringatan dalam hijau">' + ikon('check') + '<span>Belum ada saudara yang menerima keringanan ini. ' + dasar + sdr + '</span></div>';
+        }, function (er) { info.innerHTML = '<div class="pita-peringatan dalam merah">' + ikon('info') + '<span>' + esc(er.message) + '</span></div>'; });
+      };
+      selK.addEventListener('change', function () { cekKel(); pratinjau(); });
+      el.addEventListener('change', function (e) { if (e.target.matches('[data-tarif]')) pratinjau(); });
+      var cariEl = $('#cari-sw', el);
+      if (cariEl) {
+        var kotak = $('#hasil-sw', el);
+        cariEl.addEventListener('input', function () {
+          var q = cariEl.value.trim().toLowerCase(); $('[name=siswa_id]', el).value = ''; info.innerHTML = '';
+          if (q.length < 2) { kotak.innerHTML = ''; return; }
+          var r = siswa.filter(function (s) { return (s.nama + ' ' + s.nis + ' ' + s.nisn).toLowerCase().indexOf(q) >= 0; }).slice(0, 7);
+          kotak.innerHTML = r.length ? r.map(function (s) { return '<button type="button" class="item-cari" data-sw="' + s.id + '"><b>' + esc(s.nama) + '</b><small>' + esc((rb[s.rombel_id] || {}).nama || '-') + ' · NIS ' + esc(s.nis || '-') + '</small></button>'; }).join('') : '<p class="redup kecil">Tidak ditemukan.</p>';
+        });
+        cariEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); var b = $('[data-sw]', kotak); if (b) b.click(); } });
+        kotak.addEventListener('click', function (e) {
+          var b = e.target.closest('[data-sw]'); if (!b) return;
+          var s = siswa.filter(function (y) { return y.id === b.dataset.sw; })[0];
+          $('[name=siswa_id]', el).value = s.id; cariEl.value = s.nama + ' · ' + ((rb[s.rombel_id] || {}).nama || '-'); kotak.innerHTML = ''; cekKel();
+        });
+      }
+      cekKel(); pratinjau();
+    },
+    tombol: [{ teks: 'Batal', kelas: 'sekunder', nilai: false }, { teks: ikon('check') + (x ? 'Simpan perubahan' : 'Tetapkan'), kelas: 'utama', aksi: function (el) {
+      var v = Form.baca(el); v.tarif_ids = $$('[data-tarif]:checked', el).map(function (c) { return c.dataset.tarif; });
+      if (!v.siswa_id) return Promise.reject(Object.assign(new Error('Pilih siswa dari hasil pencarian.'), { fields: { siswa_id: 'Pilih siswa' } }));
+      if (!v.tarif_ids.length) return Promise.reject(Object.assign(new Error('Centang minimal satu tagihan.'), { fields: { tarif_ids: 'Pilih tagihan' } }));
+      if (pindah) v.pindah_hak = true;
+      if (x) v.id = x.id;
+      return simpanLalu('disp.simpan', v, 'dispensasi', [['spp.siswa', { siswa_id: v.siswa_id, ta: Sesi.boot.ta.aktif }]]).then(function (r) {
+        UI.toast((x ? 'Perubahan disimpan' : r.siswa_nama + ' ditetapkan sebagai penerima ' + r.kriteria_nama) + '.'); Router.muatUlang(); return true;
+      });
+    } }] });
+}
+
+function halKriteriaDisp(ctx, rows, kepala) {
+  var h = kepala + '<div class="bilah-alat"><div class="kiri"><span class="redup">Kriteria menentukan besar potongan. Potongan disalin ke penerima saat ditetapkan, jadi mengubah kriteria tidak mengubah penerima lama.</span></div>' +
+    '<div class="kanan">' + (rows.length < 4 ? '<button class="btn sekunder" data-bawaan>' + ikon('bulb') + 'Isi kriteria bawaan</button>' : '') + '<button class="btn utama" data-tambah-k>' + ikon('plus') + 'Tambah kriteria</button></div></div>';
+  h += '<div class="grid-kriteria">' + (rows.length ? rows.map(function (k) {
+    return '<div class="kartu kartu-kriteria' + (k.aktif ? '' : ' nonaktif') + '"><div class="kk-atas"><span class="kk-pot">' + esc(labelPot(k.tipe, k.nilai)) + '</span>' + (k.aktif ? '' : UI.lencana('Nonaktif', 'abu')) + '</div>' +
+      '<h3>' + esc(k.nama) + '</h3><small class="redup">' + esc(k.jenis_nama) + (k.satu_keluarga ? ' · maks. 1 siswa aktif per keluarga' : '') + '</small>' + (k.keterangan ? '<p>' + esc(k.keterangan) + '</p>' : '') +
+      '<div class="kk-bawah"><span class="redup kecil">' + k.dipakai + ' penetapan</span><span><button class="btn-ikon" data-ubah-k="' + k.id + '" title="Ubah">' + ikon('edit') + '</button>' + (k.dipakai ? '' : '<button class="btn-ikon bahaya" data-hapus-k="' + k.id + '" title="Hapus">' + ikon('x') + '</button>') + '</span></div></div>';
+  }).join('') : '<div class="kartu">' + UI.kosong('Belum ada kriteria', 'Klik "Isi kriteria bawaan" untuk mulai dengan Beasiswa Akademik, Non-Akademik, Yatim/Piatu, dan Saudara Kandung.', 'award') + '</div>') + '</div>';
+  ctx.el.innerHTML = h;
+  var cari = function (id) { return rows.filter(function (k) { return k.id === id; })[0]; };
+  ctx.on('click', '[data-bawaan]', function () { simpanLalu('disp.kriteria.bawaan', {}, 'dispensasi').then(function (r) { UI.toast(r.jumlah + ' kriteria ditambahkan.'); Router.muatUlang(); }, UI.galat); });
+  ctx.on('click', '[data-tambah-k]', function () { formKriteriaDisp(null); });
+  ctx.on('click', '[data-ubah-k]', function (e, b) { formKriteriaDisp(cari(b.dataset.ubahK)); });
+  ctx.on('click', '[data-hapus-k]', function (e, b) {
+    var k = cari(b.dataset.hapusK);
+    UI.konfirmasi('Hapus kriteria', 'Hapus kriteria <b>' + esc(k.nama) + '</b>?', 'Hapus', true).then(function (ya) { if (ya) simpanLalu('disp.kriteria.hapus', { id: k.id }, 'dispensasi').then(function () { UI.toast('Kriteria dihapus.'); Router.muatUlang(); }, UI.galat); });
+  });
+}
+function formKriteriaDisp(k) {
+  var v = k ? { nama: k.nama, jenis: k.jenis, tipe: k.tipe, nilai: k.nilai, satu_keluarga: k.satu_keluarga, keterangan: k.keterangan, aktif: k.aktif } : { tipe: 'persen', jenis: 'akademik', aktif: true };
+  return UI.modal({ judul: k ? 'Ubah kriteria' : 'Tambah kriteria', isi: Form.html([
+    { k: 'nama', label: 'Nama kriteria', wajib: true, placeholder: 'Mis. Beasiswa Juara Kelas' },
+    { k: 'jenis', label: 'Jenis', tipe: 'select', opsi: JENIS_DISP, lebar: 'setengah' },
+    { k: 'tipe', label: 'Bentuk potongan', tipe: 'select', opsi: [['persen', 'Persen (%)'], ['nominal', 'Nominal tetap (Rp)']], lebar: 'setengah' },
+    { k: 'nilai', label: 'Besar potongan', wajib: true, lebar: 'setengah', placeholder: '100 = bebas penuh', bantuan: 'Persen: 1–100 (100 = bebas penuh). Nominal: rupiah per tagihan/bulan.' },
+    { k: 'satu_keluarga', label: 'Maksimal 1 siswa aktif per keluarga (No. KK / orang tua sama)', tipe: 'check', lebar: 'penuh' },
+    { k: 'keterangan', label: 'Syarat / keterangan', tipe: 'textarea', baris: 2 },
+    { k: 'aktif', label: 'Aktif (bisa dipilih saat penetapan)', tipe: 'check' }
+  ], v), saatBuka: function (el) {
+    var j = $('[name=jenis]', el), s = $('[name=satu_keluarga]', el);
+    j.addEventListener('change', function () { if (j.value === 'saudara') s.checked = true; });
+  }, tombol: [{ teks: 'Batal', kelas: 'sekunder', nilai: false }, { teks: ikon('check') + 'Simpan', kelas: 'utama', aksi: function (el) {
+    var x = Form.baca(el); if (k) x.id = k.id;
+    return simpanLalu('disp.kriteria.simpan', x, 'dispensasi').then(function () { UI.toast('Kriteria tersimpan.'); Router.muatUlang(); return true; });
+  } }] });
+}
+
+function halRekapDisp(ctx, d, kepala) {
+  var st = ctx.st, maks = d.kriteria.length ? d.kriteria[0].setahun || 1 : 1;
+  var h = kepala + '<div class="bilah-alat"><div class="kiri"><select id="f-ta" class="pilih-kecil" title="Tahun ajaran">' + opsiTA(d.ta) + '</select><span class="redup">Nilai dihitung dari tarif TA ' + esc(d.ta) + ' sesuai masa berlaku tiap penerima.</span></div>' +
+    '<div class="kanan"><button class="btn sekunder" data-excel>' + ikon('download') + 'Excel</button><button class="btn sekunder" data-cetak>' + ikon('print') + 'Cetak rekap</button></div></div>';
+  h += '<div class="grid-kpi"><div class="kartu kpi teal"><div class="kpi-ikon">' + ikon('users') + '</div><div><small>Siswa penerima</small><b>' + Fmt.angka(d.penerima) + '</b><span>' + d.baris.length + ' penetapan</span></div></div>' +
+    '<div class="kartu kpi hijau"><div class="kpi-ikon">' + ikon('award') + '</div><div><small>Dibebaskan s.d. bulan ini</small><b class="kpi-uang" title="' + Fmt.rp(d.berjalan) + '">' + Fmt.rpRingkas(d.berjalan) + '</b><span>' + Fmt.rp(d.berjalan) + '</span></div></div>' +
+    '<div class="kartu kpi ungu"><div class="kpi-ikon">' + ikon('chart') + '</div><div><small>Dibebaskan setahun (TA ' + esc(d.ta) + ')</small><b class="kpi-uang" title="' + Fmt.rp(d.setahun) + '">' + Fmt.rpRingkas(d.setahun) + '</b><span>' + Fmt.rp(d.setahun) + '</span></div></div></div>';
+  h += '<div class="grid-keluar"><div class="kartu"><div class="kartu-kepala"><h3>Rincian penerima</h3></div>' + tabel([{ judul: 'Siswa' }, { judul: 'Kriteria' }, { judul: 'Potongan' }, { judul: 'Tagihan' }, { judul: 'S.d. bulan ini', kelas: 'angka' }, { judul: 'Setahun', kelas: 'angka' }],
+    d.baris.map(function (x) {
+      return '<tr><td><b>' + esc(x.siswa_nama) + '</b><small class="blok redup">' + esc(x.rombel) + '</small></td><td>' + esc(x.kriteria_nama) + '<small class="blok">' + lencanaDisp(x) + '</small></td><td class="nowrap">' + esc(x.label) + '</td>' +
+        '<td><small>' + Object.keys(x.rincian).map(function (n) { return esc(n) + ' ' + Fmt.rp(x.rincian[n]); }).join('<br>') + '</small></td><td class="angka">' + Fmt.rp(x.berjalan) + '</td><td class="angka">' + Fmt.rp(x.setahun) + '</td></tr>';
+    }), 'Belum ada penerima pada TA ini') + '</div>' +
+    '<div class="kartu"><div class="kartu-kepala"><h3>Per kriteria</h3></div>' + (d.kriteria.length ? '<div class="batang-kat">' + d.kriteria.map(function (k) {
+      return '<div><div class="bk-atas"><span>' + esc(k.kriteria) + ' <small class="redup">· ' + k.penerima + ' siswa</small></span><b>' + Fmt.rp(k.setahun) + '</b></div><div class="progres-mini"><i style="width:' + Math.max(3, Math.round(k.setahun / maks * 100)) + '%"></i></div><small class="redup">s.d. bulan ini ' + Fmt.rp(k.berjalan) + '</small></div>';
+    }).join('') + '</div>' : '<p class="redup">Belum ada.</p>') + '</div></div>';
+  ctx.el.innerHTML = h;
+  ctx.on('change', '#f-ta', function (e, s) { st.ta = s.value; Router.muatUlang(); });
+  ctx.on('click', '[data-excel]', function () {
+    Lib.unduhExcel('Rekap Dispensasi ' + String(d.ta).replace('/', '-') + '.xlsx', [
+      { nama: 'Per Kriteria', lebar: [34, 10, 18, 18], baris: d.kriteria.map(function (k) { return { Kriteria: k.kriteria, Penerima: k.penerima, 'S.d. Bulan Ini': k.berjalan, Setahun: k.setahun }; }).concat([{ Kriteria: 'TOTAL', Penerima: d.penerima, 'S.d. Bulan Ini': d.berjalan, Setahun: d.setahun }]) },
+      { nama: 'Penerima', lebar: [30, 10, 12, 30, 14, 30, 12, 12, 22, 16, 16], baris: d.baris.map(function (x) {
+        return { Nama: x.siswa_nama, NIS: x.nis, Rombel: x.rombel, Kriteria: x.kriteria_nama, Potongan: x.label, Tagihan: x.tarif.map(function (t) { return t.nama; }).join(', '), Mulai: x.mulai, Sampai: x.sampai, 'No SK': x.no_sk, 'S.d. Bulan Ini': x.berjalan, Setahun: x.setahun };
+      }) }]).catch(UI.galat);
+  });
+  ctx.on('click', '[data-cetak]', function () {
+    Q('config.get', {}).then(function (c) {
+      var s = c.sekolah;
+      Cetak.buka('Rekap Dispensasi', Cetak.kop(s) + '<h1>REKAPITULASI DISPENSASI &amp; BEASISWA</h1><h2>Tahun Ajaran ' + esc(d.ta) + '</h2>' +
+        '<table><thead><tr><th>No</th><th>Kriteria</th><th>Penerima</th><th>Dibebaskan s.d. bulan ini</th><th>Dibebaskan setahun</th></tr></thead><tbody>' +
+        d.kriteria.map(function (k, i) { return '<tr><td class="tengah">' + (i + 1) + '</td><td>' + esc(k.kriteria) + '</td><td class="tengah">' + k.penerima + '</td><td class="kanan">' + Fmt.rp(k.berjalan) + '</td><td class="kanan">' + Fmt.rp(k.setahun) + '</td></tr>'; }).join('') +
+        '<tr><th colspan="2" class="kanan">TOTAL</th><th>' + d.penerima + '</th><th class="kanan">' + Fmt.rp(d.berjalan) + '</th><th class="kanan">' + Fmt.rp(d.setahun) + '</th></tr></tbody></table>' +
+        '<table><thead><tr><th>No</th><th>Nama siswa</th><th>Kelas</th><th>Kriteria</th><th>Potongan</th><th>Tagihan</th><th>Masa berlaku</th><th>No. SK</th><th>Setahun</th></tr></thead><tbody>' +
+        (d.baris.length ? d.baris.map(function (x, i) { return '<tr><td class="tengah">' + (i + 1) + '</td><td>' + esc(x.siswa_nama) + '</td><td>' + esc(x.rombel) + '</td><td>' + esc(x.kriteria_nama) + '</td><td>' + esc(x.label) + '</td><td>' + esc(x.tarif.map(function (t) { return t.nama; }).join(', ')) + '</td><td>' + esc(Fmt.tglPendek(x.mulai)) + ' – ' + (x.sampai ? esc(Fmt.tglPendek(x.sampai)) : 'seterusnya') + '</td><td>' + esc(x.no_sk) + '</td><td class="kanan">' + Fmt.rp(x.setahun) + '</td></tr>'; }).join('') : '<tr><td colspan="9" class="tengah">Tidak ada penerima</td></tr>') +
+        '</tbody></table>' + Cetak.ttd(s, ttdBendahara(s)), { mendatar: true });
+    }, UI.galat);
+  });
 }

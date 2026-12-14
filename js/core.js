@@ -4,7 +4,7 @@
    ========================================================================== */
 var CFG = window.CONFIG || {};
 var DEMO = !CFG.GAS_API_URL;
-var VERSI_FE = '2.4.1';
+var VERSI_FE = '2.5.0';
 
 /* ---------- Utilitas ---------- */
 function $(s, el) { return (el || document).querySelector(s); }
@@ -16,6 +16,14 @@ function hashData(d) { var s = JSON.stringify(d) || '', h = 5381; for (var i = 0
 var BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 var Fmt = {
   rp: function (n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); },
+  /* Rupiah ringkas untuk kartu angka: Rp 950 rb, Rp 1,55 jt, Rp 2,3 M */
+  rpRingkas: function (n) {
+    n = Number(n || 0); var a = Math.abs(n), f = function (x, d) { return x.toLocaleString('id-ID', { maximumFractionDigits: d }); };
+    if (a >= 1e9) return 'Rp ' + f(n / 1e9, 2) + ' M';
+    if (a >= 1e6) return 'Rp ' + f(n / 1e6, 2) + ' jt';
+    if (a >= 1e4) return 'Rp ' + f(n / 1e3, 0) + ' rb';
+    return Fmt.rp(n);
+  },
   angka: function (n) { return Number(n || 0).toLocaleString('id-ID'); },
   tgl: function (s) { if (!s) return '-'; var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); return m ? (+m[3]) + ' ' + BULAN[+m[2] - 1] + ' ' + m[1] : s; },
   tglPendek: function (s) { if (!s) return '-'; var m = /^(\d{4})-(\d{2})-(\d{2})(.*)$/.exec(s); return m ? (+m[3]) + ' ' + BULAN[+m[2] - 1].slice(0, 3) + ' ' + m[1] + (m[4] || '') : s; },
@@ -62,7 +70,8 @@ var IKON = {
   lock: 'M5 11h14v10H5zM8 11V7a4 4 0 1 1 8 0v4',
   unlock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 7.5-2',
   bulb: 'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2',
-  phone: 'M7 2h10v20H7zM11 18h2'
+  phone: 'M7 2h10v20H7zM11 18h2',
+  award: 'M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12M8.2 13.9 7 22l5-3 5 3-1.2-8.1'
 };
 function ikon(n, kelas) { return '<svg class="ik ' + (kelas || '') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + (IKON[n] || IKON.info) + '"/></svg>'; }
 

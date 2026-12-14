@@ -111,14 +111,16 @@ CC.bulanJatuh = function (ta, hari) {
 CC.A['spp.siswa'] = { roles: ['bendahara'], fn: function (ctx, p) {
   var db = CC.env.db, s = db.get('SISWA', p.siswa_id), ta = CC.str(p.ta) || CC.ta().aktif;
   if (!s) throw CC.galat('NOT_FOUND', 'Siswa tidak ditemukan.');
-  var r = db.get('ROMBEL', s.rombel_id), bayar = CC.petaBayar(ta, s.id);
+  var r = db.get('ROMBEL', s.rombel_id), bayar = CC.petaBayar(ta, s.id), disp = CC.petaDisp(s.id)[s.id] || [];
   var tarif = CC.tarifUntuk(ta, s, r).map(function (t) {
-    if (t.bulanan) t.bulan = CC.BULAN_TA.map(function (b) { var dib = bayar[t.id + '|' + b] || 0; return { bulan: b, dibayar: dib, sisa: Math.max(0, t.nominal - dib) }; });
-    else { t.dibayar = bayar[t.id + '|'] || 0; t.sisa = Math.max(0, t.nominal - t.dibayar); }
+    if (t.bulanan) t.bulan = CC.BULAN_TA.map(function (b) { var o = CC.rincianTagihan(ta, t, b, disp, bayar[t.id + '|' + b] || 0); o.bulan = b; return o; });
+    else Object.assign(t, CC.rincianTagihan(ta, t, '', disp, bayar[t.id + '|'] || 0));
     return t;
   });
+  var dispensasi = db.all('DISPENSASI').filter(function (x) { return x.siswa_id === s.id && x.status === 'aktif'; }).map(CC.dispPublik).filter(function (x) { return x.berlaku; })
+    .map(function (x) { return { kriteria: x.kriteria_nama, label: x.label, tarif: x.tarif.map(function (t) { return t.nama; }), sampai: x.sampai }; });
   var riwayat = db.all('TRANSAKSI').filter(function (x) { return x.siswa_id === s.id; }).slice(-30).reverse().map(CC.trxPublik);
-  return { siswa: { id: s.id, nama: s.nama, nis: s.nis, nisn: s.nisn, jk: s.jk, rombel: r ? r.nama : '-', hp_ortu: s.hp_ortu || '', status: s.status || 'aktif' }, ta: ta, tarif: tarif, riwayat: riwayat };
+  return { siswa: { id: s.id, nama: s.nama, nis: s.nis, nisn: s.nisn, jk: s.jk, rombel: r ? r.nama : '-', hp_ortu: s.hp_ortu || '', status: s.status || 'aktif' }, ta: ta, tarif: tarif, riwayat: riwayat, dispensasi: dispensasi };
 } };
 CC.trxPublik = function (x) {
   return { id: x.id, no_kuitansi: x.no_kuitansi, tanggal: x.tanggal, siswa_id: x.siswa_id, nama: x.nama, rombel: x.rombel, items: CC.json(x.items_json, []) || [], total: Number(x.total || 0),
@@ -162,7 +164,7 @@ CC.A['kwitansi.verify'] = { publik: true, fn: function (ctx, p) {
 CC.A['spp.bayar'] = { roles: ['bendahara'], tulis: true, fn: function (ctx, p) {
   var db = CC.env.db, s = db.get('SISWA', p.siswa_id), ta = CC.str(p.ta) || CC.ta().aktif;
   if (!s) throw CC.galat('NOT_FOUND', 'Siswa tidak ditemukan.');
-  var r = db.get('ROMBEL', s.rombel_id) || {}, tarif = {}, bayar = CC.petaBayar(ta, s.id);
+  var r = db.get('ROMBEL', s.rombel_id) || {}, tarif = {}, bayar = CC.petaBayar(ta, s.id), disp = CC.petaDisp(s.id)[s.id] || [];
   CC.tarifUntuk(ta, s, r).forEach(function (t) { tarif[t.id] = t; });
   var items = (p.items || []).slice(0, 40), total = 0, dipakai = {};
   if (!items.length) throw CC.galat('VALIDATION', 'Pilih minimal satu tagihan.');
@@ -170,12 +172,15 @@ CC.A['spp.bayar'] = { roles: ['bendahara'], tulis: true, fn: function (ctx, p) {
     var t = tarif[it.tarif_id]; if (!t) throw CC.galat('VALIDATION', 'Tarif tidak berlaku untuk siswa ini.');
     var bulan = t.bulanan ? Number(it.bulan) : '';
     if (t.bulanan && CC.BULAN_TA.indexOf(bulan) < 0) throw CC.galat('VALIDATION', 'Bulan tidak valid untuk ' + t.nama + '.');
-    var k = t.id + '|' + bulan, sisa = t.nominal - (bayar[k] || 0) - (dipakai[k] || 0), nom = Math.round(Number(it.nominal) || 0);
+    var k = t.id + '|' + bulan, pot = CC.potonganTagihan(ta, t, bulan, disp).potongan, sisa = t.nominal - pot - (bayar[k] || 0) - (dipakai[k] || 0), nom = Math.round(Number(it.nominal) || 0);
     var label = t.nama + (t.bulanan ? ' ' + CC.NAMA_BULAN[bulan] + ' ' + CC.tahunBulan(ta, bulan) : '');
+    if (pot > 0 && pot >= t.nominal) throw CC.galat('VALIDATION', label + ' sudah Lunas (Bebas) lewat dispensasi. Tidak perlu dibayar.');
     if (nom <= 0) throw CC.galat('VALIDATION', 'Nominal ' + label + ' harus lebih dari 0.');
     if (nom > sisa) throw CC.galat('VALIDATION', label + ': sisa tagihan hanya ' + CC.rupiah(sisa) + '.');
     dipakai[k] = (dipakai[k] || 0) + nom; total += nom;
-    return { tarif_id: t.id, nama: t.nama, bulan: bulan, label: label + (nom < sisa ? ' (sebagian)' : ''), nominal: nom, sisa_sesudah: sisa - nom };
+    var o = { tarif_id: t.id, nama: t.nama, bulan: bulan, label: label + (nom < sisa ? ' (sebagian)' : ''), nominal: nom, sisa_sesudah: sisa - nom };
+    if (pot > 0) o.potongan = pot;
+    return o;
   });
   var metode = ['Tunai', 'Transfer', 'QRIS'].indexOf(p.metode) >= 0 ? p.metode : 'Tunai';
   var diterima = metode === 'Tunai' ? Math.round(Number(p.diterima) || 0) : total;
@@ -333,14 +338,15 @@ CC.hitungTunggakan = function (ta, filterRombel) {
   var db = CC.env.db, hari = CC.tanggal(), jatuh = CC.bulanJatuh(ta, hari), bayar = CC.petaBayar(ta);
   var rombel = {}; db.all('ROMBEL').forEach(function (r) { rombel[r.id] = r; });
   var tarifAll = db.all('TARIF').filter(function (t) { return t.ta === ta && String(t.aktif) !== '0'; }).map(CC.tarifPublik);
-  var out = [];
+  var out = [], disp = CC.petaDisp();
   db.all('SISWA').forEach(function (s) {
     if (!CC.siswaAktif(s) || (filterRombel && s.rombel_id !== filterRombel)) return;
-    var r = rombel[s.rombel_id] || {}, item = [], total = 0;
+    var r = rombel[s.rombel_id] || {}, item = [], total = 0, ds = disp[s.id];
+    var bersih = function (t, b) { return ds ? t.nominal - CC.potonganTagihan(ta, t, b, ds).potongan : t.nominal; };
     tarifAll.forEach(function (t) {
       if (t.tingkat && t.tingkat !== r.tingkat) return;
-      if (t.bulanan) jatuh.forEach(function (b) { var sisa = t.nominal - (bayar[s.id + '|' + t.id + '|' + b] || 0); if (sisa > 0) { item.push({ tarif: t.nama, bulan: b, label: CC.NAMA_BULAN[b] + ' ' + CC.tahunBulan(ta, b), sisa: sisa }); total += sisa; } });
-      else if (t.jatuh_tempo && t.jatuh_tempo <= hari) { var sisa = t.nominal - (bayar[s.id + '|' + t.id + '|'] || 0); if (sisa > 0) { item.push({ tarif: t.nama, bulan: '', label: t.nama, sisa: sisa }); total += sisa; } }
+      if (t.bulanan) jatuh.forEach(function (b) { var sisa = bersih(t, b) - (bayar[s.id + '|' + t.id + '|' + b] || 0); if (sisa > 0) { item.push({ tarif: t.nama, bulan: b, label: CC.NAMA_BULAN[b] + ' ' + CC.tahunBulan(ta, b), sisa: sisa }); total += sisa; } });
+      else if (t.jatuh_tempo && t.jatuh_tempo <= hari) { var sisa = bersih(t, '') - (bayar[s.id + '|' + t.id + '|'] || 0); if (sisa > 0) { item.push({ tarif: t.nama, bulan: '', label: t.nama, sisa: sisa }); total += sisa; } }
     });
     if (total > 0) out.push({ siswa_id: s.id, nama: s.nama, nis: s.nis, jk: s.jk, rombel_id: s.rombel_id, rombel: r.nama || '-', hp_ortu: s.hp_ortu || '', item: item, total: total });
   });
@@ -510,4 +516,251 @@ CC.A['printer.simpan'] = { roles: ['admin'], tulis: true, fn: function (ctx, p) 
   CC.setCfg('printer', o);
   CC.audit(ctx, 'printer.simpan', 'Setelan printer bawaan: ' + o.kertas + ' mm, ' + o.metode);
   return CC.printerServer();
+} };
+
+/* ========================================================================
+   DISPENSASI & BEASISWA (v2.5)
+   - KRITERIA_DISP : master kriteria (persen s.d. 100% atau nominal tetap).
+   - DISPENSASI    : penetapan penerima. Jenis potongan (tipe & nilai) DISALIN dari
+                     kriteria saat ditetapkan, sehingga laporan lama tidak berubah
+                     walaupun kriteria diedit kemudian.
+   - Potongan berlaku untuk tarif yang dicentang (dicocokkan lewat id ATAU nama,
+     agar tetap berlaku setelah tarif disalin ke TA baru) selama masa berlaku.
+   - Tagihan yang terpotong 100% berstatus "Lunas (Bebas)" tanpa transaksi kas.
+   - Kriteria "satu keluarga" (saudara kandung): maks. 1 siswa AKTIF per keluarga
+     (No. KK; bila kosong: nama ayah + nama ibu).
+   ======================================================================== */
+CC.JENIS_DISP = { akademik: 'Beasiswa Akademik', non_akademik: 'Beasiswa Non-Akademik', yatim: 'Anak Yatim/Piatu', saudara: 'Saudara Kandung', lainnya: 'Lainnya' };
+CC.KRITERIA_DISP_BAWAAN = [
+  ['Beasiswa Prestasi Akademik', 'akademik', 'persen', 50, 0, 'Peringkat 1–3 paralel atau juara olimpiade sains.'],
+  ['Beasiswa Prestasi Non-Akademik', 'non_akademik', 'persen', 25, 0, 'Juara lomba olahraga, seni, atau kegiatan lain tingkat kabupaten ke atas.'],
+  ['Anak Yatim/Piatu', 'yatim', 'persen', 100, 0, 'Bebas penuh. Lampirkan surat keterangan kematian orang tua.'],
+  ['Saudara Kandung', 'saudara', 'persen', 50, 1, 'Untuk adik bila kakak bersekolah di sini. Maksimal 1 siswa aktif per keluarga.']
+];
+CC.kriteriaBawaan = function () {
+  return CC.KRITERIA_DISP_BAWAAN.map(function (k, i) { return { id: CC.id('KD'), nama: k[0], jenis: k[1], tipe: k[2], nilai: k[3], satu_keluarga: k[4] ? '1' : '0', keterangan: k[5], aktif: '1', urut: i }; });
+};
+CC.kriteriaPublik = function (k) {
+  return { id: k.id, nama: k.nama, jenis: k.jenis || 'lainnya', jenis_nama: CC.JENIS_DISP[k.jenis] || 'Lainnya', tipe: k.tipe === 'nominal' ? 'nominal' : 'persen', nilai: Number(k.nilai || 0),
+    satu_keluarga: String(k.satu_keluarga) === '1', keterangan: k.keterangan || '', aktif: String(k.aktif) !== '0', urut: Number(k.urut || 0) };
+};
+CC.labelPotongan = function (tipe, nilai) { nilai = Number(nilai || 0); return tipe === 'nominal' ? CC.rupiah(nilai) : (nilai >= 100 ? 'Bebas 100%' : nilai + '%'); };
+CC.normNama = function (v) { return CC.str(v).toLowerCase().replace(/[^a-z]/g, ''); };
+/* Kunci keluarga: No. KK (≥ 10 digit) → "KK:…"; bila kosong, nama ayah + nama ibu → "OT:…"; tidak bisa → '' */
+CC.kunciKeluarga = function (s) {
+  if (!s) return '';
+  var kk = CC.str(s.no_kk).replace(/\D/g, '');
+  if (kk.length >= 10 && !/^0+$/.test(kk)) return 'KK:' + kk;
+  var a = CC.normNama(s.nama_ayah), b = CC.normNama(s.nama_ibu);
+  return a && b ? 'OT:' + a + '|' + b : '';
+};
+CC.dispPublik = function (x) {
+  var hari = CC.tanggal();
+  var berlaku = x.status === 'aktif' && (!x.sampai || x.sampai >= hari) && (!x.mulai || x.mulai <= hari);
+  return { id: x.id, siswa_id: x.siswa_id, siswa_nama: x.siswa_nama, kriteria_id: x.kriteria_id, kriteria_nama: x.kriteria_nama, jenis: x.jenis, tipe: x.tipe === 'nominal' ? 'nominal' : 'persen',
+    nilai: Number(x.nilai || 0), label: CC.labelPotongan(x.tipe, x.nilai), satu_keluarga: String(x.satu_keluarga) === '1', tarif: CC.json(x.tarif_json, []) || [], mulai: x.mulai || '', sampai: x.sampai || '',
+    no_sk: x.no_sk || '', lampiran: x.lampiran || '', catatan: x.catatan || '', status: x.status || 'aktif', berlaku: berlaku, keluarga: x.keluarga || '', dibuat: x.dibuat || '', oleh: x.oleh || '',
+    diubah: x.diubah || '', akhir_alasan: x.akhir_alasan || '', pindah_dari: x.pindah_dari || '' };
+};
+/* Dispensasi yang ikut dihitung (bukan "batal"), dikelompokkan per siswa */
+CC.petaDisp = function (siswaId) {
+  var o = {};
+  CC.env.db.all('DISPENSASI').forEach(function (x) {
+    if (x.status === 'batal' || (siswaId && x.siswa_id !== siswaId)) return;
+    (o[x.siswa_id] = o[x.siswa_id] || []).push({ id: x.id, nama: x.kriteria_nama, tipe: x.tipe, nilai: Number(x.nilai || 0), mulai: x.mulai || '', sampai: x.sampai || '',
+      tarif: (CC.json(x.tarif_json, []) || []).map(function (t) { return { id: t.id, nama: CC.str(t.nama).toLowerCase() }; }) });
+  });
+  return o;
+};
+CC.batasTA = function (ta) { var a = String(ta).split('/'); return { awal: a[0] + '-07-01', akhir: a[1] + '-06-30' }; };
+/* Potongan untuk satu tagihan: tarif t (publik), bulan (angka/''), daftar dispensasi siswa → {potongan, disp} (ambil yang terbesar, tidak ditumpuk) */
+CC.potonganTagihan = function (ta, t, bulan, daftar) {
+  var hasil = { potongan: 0, disp: null };
+  if (!daftar || !daftar.length) return hasil;
+  var kunci = bulan ? CC.kunciBulan(ta, bulan) : '', ba = CC.batasTA(ta), nm = String(t.nama).toLowerCase();
+  daftar.forEach(function (d) {
+    if (!d.tarif.some(function (x) { return x.id === t.id || (x.nama && x.nama === nm); })) return;
+    if (bulan) { if ((d.mulai && d.mulai.slice(0, 7) > kunci) || (d.sampai && d.sampai.slice(0, 7) < kunci)) return; }
+    else {
+      if ((d.mulai && d.mulai > ba.akhir) || (d.sampai && d.sampai < ba.awal)) return;
+      if (t.jatuh_tempo && ((d.mulai && d.mulai > t.jatuh_tempo) || (d.sampai && d.sampai < t.jatuh_tempo))) return;
+    }
+    var p = d.tipe === 'nominal' ? Math.min(t.nominal, d.nilai) : Math.round(t.nominal * Math.min(100, d.nilai) / 100);
+    if (p > hasil.potongan) hasil = { potongan: p, disp: d };
+  });
+  return hasil;
+};
+/* Rincian satu tagihan setelah potongan */
+CC.rincianTagihan = function (ta, t, bulan, daftar, dibayar) {
+  var pt = CC.potonganTagihan(ta, t, bulan, daftar), tagihan = Math.max(0, t.nominal - pt.potongan);
+  return { potongan: pt.potongan, tagihan: tagihan, dibayar: dibayar, sisa: Math.max(0, tagihan - dibayar), bebas: pt.potongan > 0 && tagihan === 0, dispensasi: pt.disp ? pt.disp.nama : '' };
+};
+
+/* ---------- Kriteria ---------- */
+CC.A['disp.kriteria.list'] = { roles: ['bendahara'], fn: function () {
+  var pakai = {}; CC.env.db.all('DISPENSASI').forEach(function (x) { if (x.status !== 'batal') pakai[x.kriteria_id] = (pakai[x.kriteria_id] || 0) + 1; });
+  return CC.env.db.all('KRITERIA_DISP').map(function (k) { var o = CC.kriteriaPublik(k); o.dipakai = pakai[k.id] || 0; return o; })
+    .sort(function (a, b) { return (b.aktif - a.aktif) || a.urut - b.urut || a.nama.localeCompare(b.nama); });
+} };
+CC.A['disp.kriteria.simpan'] = { roles: ['bendahara'], tulis: true, fn: function (ctx, p) {
+  CC.wajib(p, ['nama', 'nilai']);
+  var db = CC.env.db, id = CC.str(p.id), nama = CC.str(p.nama).slice(0, 80), tipe = p.tipe === 'nominal' ? 'nominal' : 'persen';
+  var nilai = tipe === 'nominal' ? Math.round(Number(String(p.nilai).replace(/[^\d]/g, '')) || 0) : Number(String(p.nilai).replace(',', '.'));
+  if (!(nilai > 0)) throw CC.galat('VALIDATION', 'Besar potongan harus lebih dari 0.', { nilai: 'Isi angka' });
+  if (tipe === 'persen' && nilai > 100) throw CC.galat('VALIDATION', 'Potongan persen maksimal 100%.', { nilai: 'Maks. 100' });
+  if (db.all('KRITERIA_DISP').some(function (k) { return k.nama.toLowerCase() === nama.toLowerCase() && k.id !== id; })) throw CC.galat('VALIDATION', 'Kriteria ' + nama + ' sudah ada.', { nama: 'Sudah ada' });
+  var jenis = CC.JENIS_DISP[p.jenis] ? p.jenis : 'lainnya';
+  var isi = { nama: nama, jenis: jenis, tipe: tipe, nilai: tipe === 'persen' ? Math.round(nilai * 100) / 100 : nilai, satu_keluarga: p.satu_keluarga === true || p.satu_keluarga === '1' || (p.satu_keluarga === undefined && jenis === 'saudara') ? '1' : '0',
+    keterangan: CC.str(p.keterangan).slice(0, 300), aktif: p.aktif === false || p.aktif === '0' ? '0' : '1' };
+  if (id && db.get('KRITERIA_DISP', id)) db.update('KRITERIA_DISP', id, isi);
+  else { id = CC.id('KD'); isi.id = id; isi.urut = db.all('KRITERIA_DISP').length; db.insert('KRITERIA_DISP', [isi]); }
+  CC.audit(ctx, 'disp.kriteria', nama + ' · ' + CC.labelPotongan(tipe, isi.nilai) + (isi.aktif === '0' ? ' (nonaktif)' : ''));
+  return CC.kriteriaPublik(db.get('KRITERIA_DISP', id));
+} };
+CC.A['disp.kriteria.hapus'] = { roles: ['bendahara'], tulis: true, fn: function (ctx, p) {
+  var db = CC.env.db, k = db.get('KRITERIA_DISP', p.id); if (!k) throw CC.galat('NOT_FOUND', 'Kriteria tidak ditemukan.');
+  if (db.all('DISPENSASI').some(function (x) { return x.kriteria_id === k.id; })) throw CC.galat('VALIDATION', 'Kriteria ' + k.nama + ' sudah dipakai penerima. Nonaktifkan saja agar riwayat tetap utuh.');
+  db.remove('KRITERIA_DISP', k.id); CC.audit(ctx, 'disp.kriteria', 'Hapus ' + k.nama);
+  return { id: k.id };
+} };
+CC.A['disp.kriteria.bawaan'] = { roles: ['bendahara'], tulis: true, fn: function (ctx) {
+  var db = CC.env.db, ada = {}, n0 = db.all('KRITERIA_DISP').length;
+  db.all('KRITERIA_DISP').forEach(function (k) { ada[k.nama.toLowerCase()] = 1; });
+  var baru = CC.kriteriaBawaan().filter(function (k) { return !ada[k.nama.toLowerCase()]; });
+  baru.forEach(function (k, i) { k.urut = n0 + i; });
+  if (baru.length) db.insert('KRITERIA_DISP', baru);
+  CC.audit(ctx, 'disp.kriteria', baru.length + ' kriteria bawaan ditambahkan');
+  return { jumlah: baru.length };
+} };
+
+/* ---------- Penerima ---------- */
+CC.A['disp.list'] = { roles: ['bendahara'], fn: function (ctx, p) {
+  var db = CC.env.db, siswa = {}, rombel = {};
+  db.all('ROMBEL').forEach(function (r) { rombel[r.id] = r.nama; });
+  db.all('SISWA').forEach(function (s) { siswa[s.id] = s; });
+  var status = CC.str(p.status) || 'semua';
+  return db.all('DISPENSASI').map(function (x) {
+    var o = CC.dispPublik(x), s = siswa[x.siswa_id] || {};
+    o.nis = s.nis || ''; o.rombel = rombel[s.rombel_id] || '-'; o.status_siswa = s.status || 'aktif'; o.no_kk = s.no_kk || '';
+    return o;
+  }).filter(function (o) { return status === 'semua' || (status === 'berlaku' ? o.berlaku : o.status === status); })
+    .sort(function (a, b) { return (b.berlaku - a.berlaku) || String(b.dibuat).localeCompare(String(a.dibuat)); });
+} };
+/* Cek keluarga sebelum menetapkan: saudara terdaftar & pemegang hak "satu keluarga" */
+CC.cekKeluargaDisp = function (siswaId, kecualiId) {
+  var db = CC.env.db, s = db.get('SISWA', siswaId); if (!s) throw CC.galat('NOT_FOUND', 'Siswa tidak ditemukan.');
+  var kunci = CC.kunciKeluarga(s), rombel = {}; db.all('ROMBEL').forEach(function (r) { rombel[r.id] = r.nama; });
+  var saudara = kunci ? db.all('SISWA').filter(function (x) { return x.id !== s.id && CC.kunciKeluarga(x) === kunci; }) : [];
+  var ids = {}; saudara.forEach(function (x) { ids[x.id] = x; }); ids[s.id] = s;
+  var hari = CC.tanggal(), pemegang = [];
+  db.all('DISPENSASI').forEach(function (x) {
+    if (x.id === kecualiId || x.status !== 'aktif' || String(x.satu_keluarga) !== '1' || (x.sampai && x.sampai < hari)) return;
+    var ss = ids[x.siswa_id] || (kunci && x.keluarga === kunci ? db.get('SISWA', x.siswa_id) : null); if (!ss) return;
+    pemegang.push({ id: x.id, siswa_id: ss.id, nama: ss.nama, rombel: rombel[ss.rombel_id] || '-', status_siswa: ss.status || 'aktif', aktif: CC.siswaAktif(ss), kriteria: x.kriteria_nama, sendiri: ss.id === s.id });
+  });
+  return { siswa: { id: s.id, nama: s.nama, no_kk: s.no_kk || '', nama_ayah: s.nama_ayah || '', nama_ibu: s.nama_ibu || '', rombel: rombel[s.rombel_id] || '-' }, kunci: kunci,
+    dasar: kunci.indexOf('KK:') === 0 ? 'No. KK' : kunci ? 'nama ayah & ibu' : '',
+    saudara: saudara.map(function (x) { return { id: x.id, nama: x.nama, rombel: rombel[x.rombel_id] || '-', status: x.status || 'aktif' }; }), pemegang: pemegang };
+};
+CC.A['disp.cek'] = { roles: ['bendahara'], fn: function (ctx, p) { return CC.cekKeluargaDisp(CC.str(p.siswa_id), CC.str(p.id)); } };
+CC.A['disp.simpan'] = { roles: ['bendahara'], tulis: true, fn: function (ctx, p) {
+  CC.wajib(p, ['siswa_id', 'kriteria_id', 'mulai']);
+  var db = CC.env.db, id = CC.str(p.id), lama = id ? db.get('DISPENSASI', id) : null;
+  if (id && !lama) throw CC.galat('NOT_FOUND', 'Data dispensasi tidak ditemukan.');
+  if (lama && lama.status !== 'aktif') throw CC.galat('VALIDATION', 'Dispensasi yang sudah berakhir atau dibatalkan tidak bisa diubah. Buat penetapan baru.');
+  var s = db.get('SISWA', p.siswa_id); if (!s) throw CC.galat('VALIDATION', 'Siswa tidak ditemukan.', { siswa_id: 'Pilih siswa' });
+  if (!CC.siswaAktif(s)) throw CC.galat('VALIDATION', s.nama + ' bukan siswa aktif.');
+  var k = db.get('KRITERIA_DISP', p.kriteria_id); if (!k) throw CC.galat('VALIDATION', 'Pilih kriteria keringanan.', { kriteria_id: 'Pilih kriteria' });
+  if (String(k.aktif) === '0' && !(lama && lama.kriteria_id === k.id)) throw CC.galat('VALIDATION', 'Kriteria ' + k.nama + ' sedang nonaktif.');
+  var tarifIds = (p.tarif_ids || []).slice(0, 30), semuaTarif = {}; db.all('TARIF').forEach(function (t) { semuaTarif[t.id] = t; });
+  var tarif = [], namaAda = {};
+  tarifIds.forEach(function (tid) { var t = semuaTarif[tid]; if (t && !namaAda[t.nama.toLowerCase()]) { namaAda[t.nama.toLowerCase()] = 1; tarif.push({ id: t.id, nama: t.nama }); } });
+  if (!tarif.length) throw CC.galat('VALIDATION', 'Centang minimal satu jenis tagihan yang diberi keringanan.', { tarif_ids: 'Pilih tagihan' });
+  var mulai = CC.tglISO(p.mulai), sampai = CC.tglISO(p.sampai);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(mulai)) throw CC.galat('VALIDATION', 'Tanggal mulai tidak valid.', { mulai: 'Tidak valid' });
+  if (sampai && !/^\d{4}-\d{2}-\d{2}$/.test(sampai)) throw CC.galat('VALIDATION', 'Tanggal selesai tidak valid.', { sampai: 'Tidak valid' });
+  if (sampai && sampai < mulai) throw CC.galat('VALIDATION', 'Tanggal selesai tidak boleh sebelum tanggal mulai.', { sampai: 'Sebelum mulai' });
+  var lampiran = CC.str(p.lampiran).slice(0, 500);
+  if (lampiran && !/^https?:\/\//i.test(lampiran)) throw CC.galat('VALIDATION', 'Lampiran SK harus berupa tautan (https://…), misalnya tautan Google Drive.', { lampiran: 'Awali dengan https://' });
+  var satuKel = String(k.satu_keluarga) === '1', kunci = CC.kunciKeluarga(s), pindahDari = null;
+  /* Tidak boleh dobel kriteria yang sama untuk siswa yang sama pada masa yang beririsan */
+  db.all('DISPENSASI').forEach(function (x) {
+    if (x.id === id || x.siswa_id !== s.id || x.kriteria_id !== k.id || x.status !== 'aktif') return;
+    if ((!x.sampai || x.sampai >= mulai) && (!sampai || !x.mulai || x.mulai <= sampai)) throw CC.galat('VALIDATION', s.nama + ' sudah menerima ' + k.nama + ' pada masa yang sama. Ubah data yang ada saja.');
+  });
+  if (satuKel) {
+    if (!kunci) throw CC.galat('VALIDATION', 'No. KK dan nama orang tua ' + s.nama + ' kosong, jadi aturan "satu keluarga" tidak bisa diperiksa. Lengkapi No. KK di Buku Induk dulu.', { siswa_id: 'Lengkapi No. KK' });
+    var cek = CC.cekKeluargaDisp(s.id, id), lain = cek.pemegang.filter(function (x) { return !x.sendiri; }), aktif = lain.filter(function (x) { return x.aktif; });
+    if (aktif.length) throw CC.galat('VALIDATION', 'Keringanan saudara kandung sudah diterima ' + aktif[0].nama + ' (' + aktif[0].rombel + ') yang masih aktif. Maksimal 1 siswa aktif per keluarga.');
+    if (lain.length) {
+      if (!p.pindah_hak) throw CC.galat('VALIDATION', 'Hak keringanan keluarga ini masih tercatat pada ' + lain[0].nama + ' (status ' + (CC.STATUS_SISWA[lain[0].status_siswa] || lain[0].status_siswa) + '). Pilih "Pindahkan hak" untuk memindahkannya ke ' + s.nama + '.');
+      pindahDari = lain[0];
+    }
+  }
+  var isi = { siswa_id: s.id, siswa_nama: s.nama, kriteria_id: k.id, kriteria_nama: k.nama, jenis: k.jenis || 'lainnya', tipe: k.tipe === 'nominal' ? 'nominal' : 'persen', nilai: Number(k.nilai || 0),
+    satu_keluarga: satuKel ? '1' : '0', tarif_json: JSON.stringify(tarif), mulai: mulai, sampai: sampai, no_sk: CC.str(p.no_sk).slice(0, 100), lampiran: lampiran,
+    catatan: CC.str(p.catatan).slice(0, 500), keluarga: kunci, diubah: CC.waktu() };
+  if (lama) {
+    if (lama.kriteria_id === k.id && !p.perbarui_potongan) { isi.tipe = lama.tipe; isi.nilai = lama.nilai; }     // potongan lama tetap (snapshot)
+    db.update('DISPENSASI', id, isi);
+  } else {
+    id = CC.id('DS'); isi.id = id; isi.status = 'aktif'; isi.dibuat = CC.waktu(); isi.oleh = ctx.user.nama;
+    if (pindahDari) {
+      var x0 = db.get('DISPENSASI', pindahDari.id), akhir = mulai > (x0.mulai || '') ? CC.tanggal(new Date(new Date(mulai + 'T00:00:00').getTime() - 864e5)) : mulai;
+      db.update('DISPENSASI', x0.id, { status: 'dipindah', sampai: x0.sampai && x0.sampai < akhir ? x0.sampai : akhir, akhir_alasan: 'Hak dipindahkan ke ' + s.nama + ' · ' + CC.waktu() + ' · oleh ' + ctx.user.nama, diubah: CC.waktu() });
+      isi.pindah_dari = x0.id;
+      CC.audit(ctx, 'disp.pindah', 'Hak ' + k.nama + ' dipindahkan dari ' + pindahDari.nama + ' ke ' + s.nama);
+    }
+    db.insert('DISPENSASI', [isi]);
+  }
+  CC.audit(ctx, 'disp.simpan', (lama ? 'Ubah ' : 'Tetapkan ') + k.nama + ' (' + CC.labelPotongan(isi.tipe, isi.nilai) + ') untuk ' + s.nama + ': ' + tarif.map(function (t) { return t.nama; }).join(', '));
+  return CC.dispPublik(db.get('DISPENSASI', id));
+} };
+/* Akhiri (siswa tidak lagi berhak) → masa berlaku ditutup per tanggal; potongan bulan sebelumnya tetap */
+CC.A['disp.akhiri'] = { roles: ['bendahara'], tulis: true, fn: function (ctx, p) {
+  CC.wajib(p, ['alasan']);
+  var db = CC.env.db, x = db.get('DISPENSASI', p.id); if (!x) throw CC.galat('NOT_FOUND', 'Data dispensasi tidak ditemukan.');
+  if (x.status !== 'aktif') throw CC.galat('VALIDATION', 'Dispensasi ini sudah tidak aktif.');
+  var tgl = CC.tglISO(p.tanggal) || CC.tanggal();
+  if (x.mulai && tgl < x.mulai) tgl = x.mulai;
+  db.update('DISPENSASI', x.id, { status: 'selesai', sampai: x.sampai && x.sampai < tgl ? x.sampai : tgl, akhir_alasan: CC.str(p.alasan).slice(0, 200) + ' · ' + CC.waktu() + ' · oleh ' + ctx.user.nama, diubah: CC.waktu() });
+  CC.audit(ctx, 'disp.akhiri', x.kriteria_nama + ' ' + x.siswa_nama + ' berakhir ' + tgl + ': ' + CC.str(p.alasan));
+  return { id: x.id };
+} };
+/* Batal = salah input; tidak dihitung sama sekali (riwayat tetap tersimpan) */
+CC.A['disp.batal'] = { roles: ['bendahara'], tulis: true, fn: function (ctx, p) {
+  CC.wajib(p, ['alasan']);
+  var db = CC.env.db, x = db.get('DISPENSASI', p.id); if (!x) throw CC.galat('NOT_FOUND', 'Data dispensasi tidak ditemukan.');
+  if (x.status === 'batal') throw CC.galat('VALIDATION', 'Sudah dibatalkan.');
+  db.update('DISPENSASI', x.id, { status: 'batal', akhir_alasan: 'Dibatalkan: ' + CC.str(p.alasan).slice(0, 200) + ' · ' + CC.waktu() + ' · oleh ' + ctx.user.nama, diubah: CC.waktu() });
+  CC.audit(ctx, 'disp.batal', x.kriteria_nama + ' ' + x.siswa_nama + ' dibatalkan: ' + CC.str(p.alasan));
+  return { id: x.id };
+} };
+/* Rekapitulasi per TA: penerima & nilai yang dibebaskan per kriteria (setahun & s.d. bulan ini) */
+CC.A['disp.rekap'] = { roles: ['bendahara'], fn: function (ctx, p) {
+  var db = CC.env.db, ta = CC.str(p.ta) || CC.ta().aktif, hari = CC.tanggal(), jatuh = CC.bulanJatuh(ta, hari), ba = CC.batasTA(ta);
+  var rombel = {}; db.all('ROMBEL').forEach(function (r) { rombel[r.id] = r; });
+  var tarifTA = db.all('TARIF').filter(function (t) { return t.ta === ta && String(t.aktif) !== '0'; }).map(CC.tarifPublik);
+  var perKriteria = {}, baris = [];
+  db.all('DISPENSASI').forEach(function (x) {
+    if (x.status === 'batal' || (x.mulai && x.mulai > ba.akhir) || (x.sampai && x.sampai < ba.awal)) return;
+    var s = db.get('SISWA', x.siswa_id) || {}, r = rombel[s.rombel_id] || {}, d = CC.petaDisp(x.siswa_id)[x.siswa_id].filter(function (y) { return y.id === x.id; });
+    var setahun = 0, berjalan = 0, rincian = {};
+    tarifTA.forEach(function (t) {
+      if (t.tingkat && t.tingkat !== r.tingkat) return;
+      if (t.bulanan) CC.BULAN_TA.forEach(function (b) { var pt = CC.potonganTagihan(ta, t, b, d).potongan; if (pt) { setahun += pt; rincian[t.nama] = (rincian[t.nama] || 0) + pt; if (jatuh.indexOf(b) >= 0) berjalan += pt; } });
+      else { var pt = CC.potonganTagihan(ta, t, '', d).potongan; if (pt) { setahun += pt; rincian[t.nama] = (rincian[t.nama] || 0) + pt; if (!t.jatuh_tempo || t.jatuh_tempo <= hari) berjalan += pt; } }
+    });
+    if (s.id && !CC.siswaAktif(s)) setahun = berjalan;                  // siswa sudah pindah/lulus: tidak ada tagihan ke depan
+    var o = CC.dispPublik(x); o.rombel = r.nama || '-'; o.nis = s.nis || ''; o.setahun = setahun; o.berjalan = berjalan; o.rincian = rincian; o.status_siswa = s.status || 'aktif';
+    baris.push(o);
+    var k = perKriteria[x.kriteria_nama] = perKriteria[x.kriteria_nama] || { kriteria: x.kriteria_nama, siswa: {}, penerima: 0, setahun: 0, berjalan: 0 };
+    if (!k.siswa[x.siswa_id]) { k.siswa[x.siswa_id] = 1; k.penerima++; }
+    k.setahun += setahun; k.berjalan += berjalan;
+  });
+  var kriteria = Object.keys(perKriteria).map(function (n) { var k = perKriteria[n]; delete k.siswa; return k; }).sort(function (a, b) { return b.setahun - a.setahun; });
+  baris.sort(function (a, b) { return a.kriteria_nama.localeCompare(b.kriteria_nama) || String(a.rombel).localeCompare(String(b.rombel), undefined, { numeric: true }) || a.siswa_nama.localeCompare(b.siswa_nama); });
+  var unik = {}; baris.forEach(function (b) { unik[b.siswa_id] = 1; });
+  return { ta: ta, kriteria: kriteria, baris: baris, penerima: Object.keys(unik).length,
+    setahun: kriteria.reduce(function (a, k) { return a + k.setahun; }, 0), berjalan: kriteria.reduce(function (a, k) { return a + k.berjalan; }, 0) };
 } };

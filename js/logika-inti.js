@@ -7,7 +7,7 @@
    ========================================================================== */
 var CC = (typeof CC !== 'undefined' && CC) || {};
 CC.A = CC.A || {};
-CC.VERSI = '2.4.1';
+CC.VERSI = '2.5.0';
 
 /* ---------- Peran & menu ---------- */
 CC.PERAN = {
@@ -37,6 +37,7 @@ CC.MENU = [
   { id: 'jurnal', judul: 'Jurnal Kas', ikon: 'ledger', grup: 'Keuangan', roles: ['bendahara'], tahap: 3 },
   { id: 'pengeluaran', judul: 'Pengeluaran', ikon: 'file', grup: 'Keuangan', roles: ['bendahara'], tahap: 3 },
   { id: 'tunggakan', judul: 'Tunggakan & WA', ikon: 'bell', grup: 'Keuangan', roles: ['bendahara'], tahap: 3 },
+  { id: 'dispensasi', judul: 'Dispensasi & Beasiswa', ikon: 'award', grup: 'Keuangan', roles: ['bendahara'], tahap: 3 },
   { id: 'tarif', judul: 'Tarif Biaya', ikon: 'tag', grup: 'Keuangan', roles: ['bendahara'], tahap: 3 },
   { id: 'buku', judul: 'Katalog Buku', ikon: 'library', grup: 'Perpustakaan', roles: ['pustakawan'], tahap: 4 },
   { id: 'anggota', judul: 'Anggota & Kartu', ikon: 'card', grup: 'Perpustakaan', roles: ['pustakawan'], tahap: 4 },
@@ -59,7 +60,7 @@ CC.SKEMA = {
     'alamat', 'nama_ayah', 'kerja_ayah', 'nama_ibu', 'kerja_ibu', 'nama_wali', 'kerja_wali', 'hp_ortu', 'foto',
     'tinggi_ganjil', 'tinggi_genap', 'berat_ganjil', 'berat_genap', 'kes_tahun', 'pendengaran', 'penglihatan', 'gigi',
     'asal_sekolah', 'catatan', 'dibuat', 'diubah',
-    'status_keluarga', 'telp_rumah', 'alamat_ortu', 'telp_ortu', 'alamat_wali', 'telp_wali', 'kelas_diterima'],
+    'status_keluarga', 'telp_rumah', 'alamat_ortu', 'telp_ortu', 'alamat_wali', 'telp_wali', 'kelas_diterima', 'no_kk'],
   NILAI: ['id', 'siswa_id', 'ta', 'semester', 'nilai_json', 'sakit', 'izin', 'alpha', 'ekstra_json', 'keputusan', 'diubah', 'catatan_wali', 'kokurikuler'],
   RAPOR_MAPEL: ['id', 'ta', 'semester', 'rombel_id', 'mapel', 'guru_id', 'jumlah_slm', 'status', 'diubah', 'final_oleh', 'urut', 'capaian', 'katrol_json'],
   NILAI_MAPEL: ['id', 'pengampu_id', 'siswa_id', 'slm_json', 'ns', 'asts', 'asas', 'na', 'predikat', 'diubah', 'oleh', 'capaian'],
@@ -73,6 +74,9 @@ CC.SKEMA = {
   PENGELUARAN: ['id', 'no_bukti', 'tanggal', 'kategori_id', 'kategori', 'uraian', 'penerima', 'jumlah', 'metode', 'catatan',
     'kasir_id', 'kasir_nama', 'batal', 'batal_alasan', 'dibuat', 'rincian_json'],
   KATEGORI_KELUAR: ['id', 'nama', 'aktif', 'urut', 'guru'],
+  KRITERIA_DISP: ['id', 'nama', 'jenis', 'tipe', 'nilai', 'satu_keluarga', 'keterangan', 'aktif', 'urut'],
+  DISPENSASI: ['id', 'siswa_id', 'siswa_nama', 'kriteria_id', 'kriteria_nama', 'jenis', 'tipe', 'nilai', 'satu_keluarga', 'tarif_json',
+    'mulai', 'sampai', 'no_sk', 'lampiran', 'catatan', 'status', 'keluarga', 'dibuat', 'oleh', 'diubah', 'akhir_alasan', 'pindah_dari'],
   BUKU: ['id', 'kode', 'judul', 'pengarang', 'penerbit', 'tahun', 'kategori', 'rak', 'total', 'tersedia'],
   ANGGOTA: ['id', 'nip', 'nama', 'kategori', 'jabatan', 'jk', 'hp', 'aktif'],
   PINJAM: ['id', 'anggota_tipe', 'anggota_id', 'anggota_nama', 'buku_id', 'buku_judul', 'tgl_pinjam', 'jatuh_tempo',
@@ -86,7 +90,8 @@ CC.SKEMA = {
 CC.KOLOM_TEKS = {
   USER: ['username', 'nip', 'hp'],
   ROMBEL: ['wali_nip'],
-  SISWA: ['nis', 'nisn', 'nik', 'hp_ortu', 'tgl_masuk', 'tgl_lahir', 'telp_rumah', 'telp_ortu', 'telp_wali'],
+  SISWA: ['nis', 'nisn', 'nik', 'hp_ortu', 'tgl_masuk', 'tgl_lahir', 'telp_rumah', 'telp_ortu', 'telp_wali', 'no_kk'],
+  DISPENSASI: ['mulai', 'sampai', 'no_sk'],
   MUTASI: ['nis', 'asal_nis', 'tanggal', 'tgl_setuju'],
   BUKU: ['kode'],
   ANGGOTA: ['nip', 'hp'],
@@ -599,6 +604,7 @@ CC.seed = function (opsi) {
       hash: CC.env.hashPass(sandi, salt), salt: salt, foto: '', aktif: '1', wajib_ganti: opsi.wajibGanti === false ? '0' : '1', dibuat: CC.waktu(), login_terakhir: '' }]);
     hasil.sandiAdmin = sandi;
   }
+  if (CC.KRITERIA_DISP_BAWAAN && CC.SKEMA.KRITERIA_DISP && !db.all('KRITERIA_DISP').length) db.insert('KRITERIA_DISP', CC.kriteriaBawaan());
   return hasil;
 };
 

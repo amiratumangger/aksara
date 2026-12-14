@@ -12,7 +12,7 @@ CC.KOLOM_SISWA = ['nis', 'nisn', 'nik', 'nama', 'jk', 'rombel_id', 'status', 'tg
   'kewarganegaraan', 'anak_ke', 'sdr_kandung', 'sdr_tiri', 'sdr_angkat', 'bahasa', 'gol_darah', 'tinggal_dengan', 'jarak',
   'alamat', 'nama_ayah', 'kerja_ayah', 'nama_ibu', 'kerja_ibu', 'nama_wali', 'kerja_wali', 'hp_ortu', 'foto',
   'tinggi_ganjil', 'tinggi_genap', 'berat_ganjil', 'berat_genap', 'kes_tahun', 'pendengaran', 'penglihatan', 'gigi',
-  'asal_sekolah', 'catatan', 'status_keluarga', 'telp_rumah', 'alamat_ortu', 'telp_ortu', 'alamat_wali', 'telp_wali', 'kelas_diterima'];
+  'asal_sekolah', 'catatan', 'status_keluarga', 'telp_rumah', 'alamat_ortu', 'telp_ortu', 'alamat_wali', 'telp_wali', 'kelas_diterima', 'no_kk'];
 /* Kolom ringan untuk daftar & cetak DUP/8355 (tanpa foto agar respons kecil) */
 CC.KOLOM_RINGAN = ['id', 'nis', 'nisn', 'nama', 'jk', 'rombel_id', 'status', 'tempat_lahir', 'tgl_lahir', 'agama', 'nama_ayah', 'nama_ibu', 'nama_wali', 'alamat', 'hp_ortu', 'tgl_masuk'];
 
@@ -152,7 +152,7 @@ CC.bacaDapodik = function (aoa) {
       ambil(r, 'kelurahan') && 'Kel. ' + ambil(r, 'kelurahan'), ambil(r, 'kecamatan'), nol(ambil(r, 'kode pos'))].filter(Boolean).join(', ');
     var jarak = nol(ambil(r, 'jarak rumah ke sekolah (km)'));
     baris.push({
-      nis: ambil(r, 'nipd'), nisn: ambil(r, 'nisn'), nik: ambil(r, 'nik'), nama: nama, jk: ambil(r, 'jk'),
+      nis: ambil(r, 'nipd'), nisn: ambil(r, 'nisn'), nik: ambil(r, 'nik'), no_kk: ambil(r, 'no kk'), nama: nama, jk: ambil(r, 'jk'),
       rombel: CC.rombelBaku(ambil(r, 'rombel saat ini')), tempat_lahir: ambil(r, 'tempat lahir'), tgl_lahir: ambil(r, 'tanggal lahir'),
       agama: CC.agamaBaku(ambil(r, 'agama')), kewarganegaraan: 'WNI', anak_ke: nol(ambil(r, 'anak ke-berapa')),
       sdr_kandung: ambil(r, 'jml. saudara kandung'), tinggal_dengan: ambil(r, 'jenis tinggal'), jarak: jarak ? jarak + ' km' : '',

@@ -40,7 +40,7 @@ var FIELD_SISWA = function () {
   return [
     { judul: 'Identitas peserta didik' },
     { k: 'nama', label: 'Nama lengkap (sesuai akta)', wajib: true, lebar: 'setengah' }, { k: 'jk', label: 'Jenis kelamin', tipe: 'select', opsi: [['L', 'Laki-laki'], ['P', 'Perempuan']], wajib: true, lebar: 'sepertiga' },
-    { k: 'nis', label: 'NIS', lebar: 'sepertiga' }, { k: 'nisn', label: 'NISN', lebar: 'sepertiga', placeholder: '10 digit' }, { k: 'nik', label: 'NIK', lebar: 'sepertiga' },
+    { k: 'nis', label: 'NIS', lebar: 'sepertiga' }, { k: 'nisn', label: 'NISN', lebar: 'sepertiga', placeholder: '10 digit' }, { k: 'nik', label: 'NIK', lebar: 'sepertiga' }, { k: 'no_kk', label: 'No. Kartu Keluarga (KK)', lebar: 'sepertiga', placeholder: '16 digit', bantuan: 'Dipakai untuk aturan keringanan saudara kandung' },
     { k: 'rombel_id', label: 'Rombel', tipe: 'select', opsi: rb, wajib: true, lebar: 'sepertiga' }, { k: 'status', label: 'Status', tipe: 'select', opsi: STATUS_SISWA, lebar: 'sepertiga' },
     { k: 'tgl_masuk', label: 'Tanggal diterima', tipe: 'date', lebar: 'sepertiga' },
     { k: 'tempat_lahir', label: 'Tempat lahir', lebar: 'setengah' }, { k: 'tgl_lahir', label: 'Tanggal lahir', tipe: 'date', lebar: 'setengah' },
@@ -70,7 +70,7 @@ var FIELD_SISWA = function () {
     { k: 'catatan', label: 'Catatan', tipe: 'textarea', baris: 2 }
   ];
 };
-var KOLOM_TEMPLATE_SISWA = ['nis', 'nisn', 'nik', 'nama', 'jk', 'rombel', 'tgl_masuk', 'tempat_lahir', 'tgl_lahir', 'agama', 'kewarganegaraan', 'anak_ke', 'sdr_kandung', 'sdr_tiri', 'sdr_angkat',
+var KOLOM_TEMPLATE_SISWA = ['nis', 'nisn', 'nik', 'no_kk', 'nama', 'jk', 'rombel', 'tgl_masuk', 'tempat_lahir', 'tgl_lahir', 'agama', 'kewarganegaraan', 'anak_ke', 'sdr_kandung', 'sdr_tiri', 'sdr_angkat',
   'bahasa', 'gol_darah', 'tinggal_dengan', 'jarak', 'alamat', 'nama_ayah', 'kerja_ayah', 'nama_ibu', 'kerja_ibu', 'nama_wali', 'kerja_wali', 'hp_ortu', 'asal_sekolah',
   'tinggi_ganjil', 'tinggi_genap', 'berat_ganjil', 'berat_genap', 'pendengaran', 'penglihatan', 'gigi',
   'status_keluarga', 'telp_rumah', 'kelas_diterima', 'alamat_ortu', 'telp_ortu', 'alamat_wali', 'telp_wali'];
@@ -78,7 +78,7 @@ var KOLOM_TEMPLATE_SISWA = ['nis', 'nisn', 'nik', 'nama', 'jk', 'rombel', 'tgl_m
 /* Impor Buku Induk: template AKSARA atau Daftar Peserta Didik Dapodik apa adanya */
 var PETUNJUK_SISWA = {
   nis: [0, 'Nomor induk sekolah (NIPD). Tulis sebagai teks agar angka 0 di depan tidak hilang.'], nisn: [1, 'NISN 10 digit. Dipakai sebagai kunci: impor ulang memperbarui siswa yang sama, tidak menggandakan.'],
-  nik: [0, 'NIK 16 digit (teks).'], nama: [1, 'Nama lengkap siswa.'], jk: [1, 'L atau P.'],
+  nik: [0, 'NIK 16 digit (teks).'], no_kk: [0, 'Nomor Kartu Keluarga 16 digit (teks). Dipakai untuk aturan keringanan saudara kandung.'], nama: [1, 'Nama lengkap siswa.'], jk: [1, 'L atau P.'],
   rombel: [1, 'Nama rombel, misalnya X-E1 atau XI-F3. Rombel yang belum ada dibuat otomatis bila diawali X/XI/XII.'],
   tgl_masuk: [0, 'Tanggal diterima di sekolah ini, format 2025-07-14 atau 14/07/2025.'], tempat_lahir: [0, 'Kota/desa kelahiran.'],
   tgl_lahir: [0, 'Format 2009-05-21 atau 21/05/2009.'], agama: [0, 'Islam, Kristen, Katolik, Hindu, Buddha, atau Khonghucu ("Katholik" otomatis menjadi Katolik).'],
@@ -92,7 +92,7 @@ var PETUNJUK_SISWA = {
   alamat_ortu: [0, 'Alamat orang tua bila berbeda dengan alamat siswa.'], telp_ortu: [0, 'Telepon rumah orang tua.'], alamat_wali: [0, 'Alamat wali.'], telp_wali: [0, 'Telepon rumah wali.']
 };
 var CONTOH_SISWA = [
-  { nis: '2526001', nisn: '0091234567', nik: '5306180101090001', nama: 'Yosef Boli Kewa', jk: 'L', rombel: 'X-E1', tgl_masuk: '2025-07-14', tempat_lahir: 'Waiwerang', tgl_lahir: '2009-01-01', agama: 'Katolik', kewarganegaraan: 'WNI', anak_ke: '2', sdr_kandung: '3', tinggal_dengan: 'Orang tua', jarak: '2 km', alamat: 'Desa Kenotan, Kec. Adonara Tengah', nama_ayah: 'Petrus Kewa', kerja_ayah: 'Petani', nama_ibu: 'Maria Ina', kerja_ibu: 'Petani', hp_ortu: '081234567890', asal_sekolah: 'SMP Negeri 1 Adonara Tengah' },
+  { nis: '2526001', nisn: '0091234567', nik: '5306180101090001', no_kk: '5306182003080045', nama: 'Yosef Boli Kewa', jk: 'L', rombel: 'X-E1', tgl_masuk: '2025-07-14', tempat_lahir: 'Waiwerang', tgl_lahir: '2009-01-01', agama: 'Katolik', kewarganegaraan: 'WNI', anak_ke: '2', sdr_kandung: '3', tinggal_dengan: 'Orang tua', jarak: '2 km', alamat: 'Desa Kenotan, Kec. Adonara Tengah', nama_ayah: 'Petrus Kewa', kerja_ayah: 'Petani', nama_ibu: 'Maria Ina', kerja_ibu: 'Petani', hp_ortu: '081234567890', asal_sekolah: 'SMP Negeri 1 Adonara Tengah' },
   { nis: '2526002', nisn: '0097654321', nama: 'Siti Aminah', jk: 'P', rombel: 'X-E2', tgl_lahir: '21/05/2009', agama: 'Islam', hp_ortu: '085212345678' }
 ];
 function imporSiswa(rm) {

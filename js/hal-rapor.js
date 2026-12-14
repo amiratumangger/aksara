@@ -178,7 +178,7 @@ function gridNilai(ctx) {
     }).join('');
     var h = '<div class="kepala-hal"><div><a class="tautan" data-kembali>' + ikon('chevron', 'balik') + ' Semua mapel</a><h1>' + esc(pg.mapel) + ' · ' + esc(pg.rombel) + '</h1><p>' + esc(pg.guru || 'Guru belum ditentukan') + ' · Semester ' + pg.semester + ' · TA ' + esc(pg.ta) + ' · ' + Rapor.lencana(pg.st) + '</p></div><div class="kanan">' +
       (ubah ? '<label class="pilih-slm">Jumlah SLM <select id="jml-slm">' + Array.from({ length: 30 }, function (_, i) { return '<option' + (i + 1 === n ? ' selected' : '') + '>' + (i + 1) + '</option>'; }).join('') + '</select></label>' : '') +
-      '<button class="btn sekunder" data-capaian>' + ikon('edit') + 'Kalimat capaian</button><button class="btn sekunder" data-ekspor>' + ikon('download') + 'Excel</button>' +
+      '<button class="btn sekunder" data-capaian>' + ikon('edit') + 'Kalimat capaian</button>' + (ubah ? '<button class="btn sekunder" data-impor-nilai>' + ikon('upload') + 'Impor Excel</button>' : '') + '<button class="btn sekunder" data-ekspor>' + ikon('download') + 'Excel</button>' +
       (ubah ? '<button class="btn sekunder" data-final>' + ikon('lock') + 'Finalisasi</button><button class="btn utama" data-simpan>' + ikon('check') + 'Simpan</button>' : '') +
       (pg.final && d.bisaBuka ? '<button class="btn sekunder" data-buka-kunci>' + ikon('unlock') + 'Buka kunci</button>' : '') + '</div></div>';
     if (pg.final) h += '<div class="kartu catatan">' + ikon('lock') + '<div><b>Nilai sudah final.</b> ' + esc(pg.final_oleh) + '. ' + (d.bisaBuka ? 'Buka kunci bila perlu perbaikan.' : 'Hubungi operator bila perlu perbaikan.') + '</div></div>';
@@ -268,6 +268,10 @@ function gridNilai(ctx) {
     ctx.on('click', '[data-capaian]', function () {
       if (kotor) return UI.toast('Simpan nilai dulu sebelum mengatur kalimat capaian.', 'galat');
       formCapaian(pg, d, data, c, ubah);
+    });
+    ctx.on('click', '[data-impor-nilai]', function () {
+      if (kotor) return UI.toast('Simpan dulu perubahan di layar sebelum mengimpor.', 'galat');
+      imporNilaiMapel(ctx, pg, d, data, n);
     });
     ctx.on('click', '[data-ekspor]', function () {
       var baris = data.map(function (s, i) {
@@ -791,3 +795,103 @@ var CetakPelengkap = {
     return out;
   }
 };
+
+/* ========================================================================
+   IMPOR NILAI MAPEL (v2.5): template per rombel + mapel berisi NIS & nama siswa,
+   pratinjau menandai baris bermasalah. Sel kosong = nilai lama tidak berubah.
+   ======================================================================== */
+function imporNilaiMapel(ctx, pg, d, data, n) {
+  var st = ctx.st, MAKS_SLM = 30;
+  var kolomNilai = function (jml) { var k = []; for (var j = 1; j <= jml; j++) k.push('S' + j, 'TGS' + j); return k.concat(['ASTS', 'ASAS']); };
+  var normNama = function (v) { return String(v || '').trim().toLowerCase().replace(/\s+/g, ' '); };
+  var cari = function (b) {
+    var nis = String(b.nis || '').trim(), nm = normNama(b.nama);
+    return (nis && data.filter(function (s) { return String(s.nis || '') === nis; })[0]) || (nm && data.filter(function (s) { return normNama(s.nama) === nm; })[0]) || null;
+  };
+  return Impor.buka({
+    judul: 'Impor Nilai · ' + pg.mapel + ' · ' + pg.rombel,
+    ket: 'Template berisi ' + data.length + ' siswa ' + esc(pg.rombel) + ' (NIS & nama) beserta nilai yang sudah ada, untuk ' + n + ' SLM.',
+    isiKet: 'Isi kolom <b>S1, TGS1, …, ASTS, ASAS</b> dengan angka 0–100 (koma atau titik). Jangan ubah kolom NIS. Sel yang dikosongkan tidak mengubah nilai lama. Butuh SLM lebih banyak? Tambahkan kolom S' + (n + 1) + ' & TGS' + (n + 1) + ', jumlah SLM ikut naik otomatis.',
+    unduhTemplat: function () {
+      var kol = ['no', 'nis', 'nama'].concat(kolomNilai(n)), petunjuk = { no: [0, 'Nomor urut (boleh dibiarkan).'], nis: [1, 'NIS siswa. Dipakai untuk mencocokkan; jangan diubah.'], nama: [1, 'Nama siswa (dipakai bila NIS kosong).'],
+        ASTS: [0, 'Asesmen Sumatif Tengah Semester, 0–100.'], ASAS: [0, 'Asesmen Sumatif Akhir Semester, 0–100.'] };
+      for (var j = 1; j <= n; j++) { petunjuk['S' + j] = [0, 'Sumatif lingkup materi ' + j + ', 0–100.']; petunjuk['TGS' + j] = [0, 'Nilai tugas lingkup materi ' + j + ', 0–100.']; }
+      var contoh = { no: 1, nis: '2425001', nama: 'MARIA GORETI KEWA', ASTS: 80, ASAS: 85 }; for (j = 1; j <= n; j++) { contoh['S' + j] = 78 + j; contoh['TGS' + j] = 84; }
+      var isi = data.map(function (s, i) {
+        var o = { no: i + 1, nis: s.nis || '', nama: s.nama };
+        s.slm.forEach(function (x, j) { o['S' + (j + 1)] = Rapor.angka(x.s); o['TGS' + (j + 1)] = Rapor.angka(x.tgs); });
+        o.ASTS = Rapor.angka(s.asts); o.ASAS = Rapor.angka(s.asas);
+        Object.keys(o).forEach(function (k) { if (o[k] === null || (typeof o[k] === 'number' && isNaN(o[k]))) o[k] = ''; });
+        return o;
+      });
+      return Lib.unduhExcel('Template Nilai ' + pg.mapel + ' ' + pg.rombel + ' S' + pg.semester + ' ' + String(pg.ta).replace('/', '-') + '.xlsx', [
+        { nama: 'Nilai ' + pg.rombel, lebar: [5, 12, 34].concat(kolomNilai(n).map(function () { return 7; })), baris: isi },
+        { nama: 'Petunjuk', lebar: [10, 8, 60, 20], baris: kol.map(function (k) { var p = petunjuk[k] || [0, '']; return { Kolom: k, Wajib: p[0] ? 'Ya' : '', Keterangan: p[1], Contoh: contoh[k] === undefined ? '' : contoh[k] }; }) },
+        { nama: 'Contoh', baris: [contoh] }
+      ]);
+    },
+    olah: function (aoa) {
+      var h = -1;
+      for (var i = 0; i < Math.min(aoa.length, 10); i++) { if (aoa[i].some(function (x) { return String(x).trim().toLowerCase() === 'nama'; })) { h = i; break; } }
+      if (h < 0) throw new Error('Kolom "nama" tidak ditemukan. Gunakan template dari tombol Unduh template Excel.');
+      var head = aoa[h].map(function (x) { return String(x).trim().toUpperCase().replace(/\s+/g, ''); }), kolom = {}, jmlSlm = 0;
+      head.forEach(function (k, j) { if (k && kolom[k] === undefined) kolom[k] = j; var m = /^(S|TGS)(\d+)$/.exec(k); if (m) jmlSlm = Math.max(jmlSlm, +m[2]); });
+      if (kolom.NAMA === undefined) throw new Error('Kolom "nama" tidak ditemukan.');
+      if (jmlSlm > MAKS_SLM) throw new Error('Maksimal ' + MAKS_SLM + ' SLM.');
+      var baruN = Math.max(n, jmlSlm), ambil = function (r, k) { var j = kolom[k]; return j === undefined ? '' : String(r[j] === undefined ? '' : r[j]).trim(); };
+      var sudah = {}, tidak = 0, bermasalah = 0, cocokN = 0, terisi = 0, hasil = [];
+      aoa.slice(h + 1).forEach(function (r, i) {
+        var b = { nis: ambil(r, 'NIS'), nama: ambil(r, 'NAMA') };
+        if (!b.nama && !b.nis) return;
+        var s = cari(b), masalah = [], nilai = {};
+        if (!s) { tidak++; hasil.push({ b: b, baris: h + i + 2, st: 'tidak' }); return; }
+        if (sudah[s.id]) masalah.push('siswa muncul dua kali');
+        sudah[s.id] = 1;
+        kolomNilai(baruN).forEach(function (k) {
+          var v = ambil(r, k); if (v === '') return;
+          var x = Rapor.angka(v);
+          if (x === null) return;
+          if (isNaN(x)) { masalah.push(k + ' "' + v + '" bukan 0–100'); return; }
+          nilai[k] = x; terisi++;
+        });
+        if (masalah.length) bermasalah++; else cocokN++;
+        hasil.push({ b: b, s: s, nilai: nilai, masalah: masalah, baris: h + i + 2 });
+      });
+      var siap = hasil.filter(function (x) { return x.s && !x.masalah.length; });
+      hasil.sort(function (a, b) { var m = function (x) { return x.st === 'tidak' || x.masalah.length ? 0 : 1; }; return m(a) - m(b) || a.baris - b.baris; });   // baris bermasalah di atas
+      var kolT = kolomNilai(baruN);
+      var html = '<div class="ringkas-impor"><span class="lencana biru">' + esc(pg.mapel) + ' · ' + esc(pg.rombel) + '</span><b>' + cocokN + ' siswa siap</b>' +
+        (bermasalah ? '<span class="lencana kuning">' + bermasalah + ' baris bermasalah (dilewati)</span>' : '') + (tidak ? '<span class="lencana merah">' + tidak + ' tidak ditemukan</span>' : '') +
+        (baruN > n ? '<span class="lencana ungu">Jumlah SLM naik ' + n + ' → ' + baruN + '</span>' : '') + '</div>' +
+        '<div class="tabel-wrap pratinjau-nilai"><table class="tabel"><thead><tr><th>Baris</th><th>Nama</th>' + kolT.map(function (k) { return '<th class="angka">' + k + '</th>'; }).join('') + '<th>Status</th></tr></thead><tbody>' +
+        hasil.map(function (x) {
+          if (x.st === 'tidak') return '<tr class="baris-salah"><td>' + x.baris + '</td><td>' + esc(x.b.nama || x.b.nis) + '</td><td colspan="' + kolT.length + '" class="redup">NIS/nama tidak ada di ' + esc(pg.rombel) + '</td><td>' + UI.lencana('Dilewati', 'merah') + '</td></tr>';
+          return '<tr class="' + (x.masalah.length ? 'baris-salah' : '') + '"><td>' + x.baris + '</td><td><b>' + esc(x.s.nama) + '</b></td>' + kolT.map(function (k) { return '<td class="angka">' + (x.nilai[k] === undefined ? '<span class="redup">·</span>' : Rapor.fmt(x.nilai[k])) + '</td>'; }).join('') +
+            '<td>' + (x.masalah.length ? UI.lencana(x.masalah[0] + (x.masalah.length > 1 ? ' +' + (x.masalah.length - 1) : ''), 'kuning') : UI.lencana('Siap', 'hijau')) + '</td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        '<p class="redup kecil">Titik (·) = sel kosong, nilai lama dipertahankan. ' + terisi + ' nilai akan ditulis.</p>';
+      return { html: html, jumlah: siap.length, kirim: function () {
+        var gabung = data.map(function (s) {
+          var o = { siswa_id: s.id, slm: [], asts: s.asts, asas: s.asas };
+          for (var j = 0; j < baruN; j++) { var x = s.slm[j] || { s: '', tgs: '' }; o.slm.push({ s: x.s, tgs: x.tgs }); }
+          return o;
+        }), peta = {};
+        gabung.forEach(function (o) { peta[o.siswa_id] = o; });
+        siap.forEach(function (x) {
+          var o = peta[x.s.id];
+          Object.keys(x.nilai).forEach(function (k) {
+            var v = String(x.nilai[k]), m = /^(S|TGS)(\d+)$/.exec(k);
+            if (k === 'ASTS') o.asts = v; else if (k === 'ASAS') o.asas = v; else o.slm[+m[2] - 1][m[1] === 'S' ? 's' : 'tgs'] = v;
+          });
+        });
+        var naik = baruN > n ? simpanLalu('rapor.pengampu.slm', { id: pg.id, jumlah_slm: baruN }, 'rapor-nilai') : Promise.resolve();
+        return naik.then(function () {
+          return simpanLalu('rapor.nilai.simpan', { id: pg.id, baris: gabung }, 'rapor-nilai', [['rapor.pengampu.list', Rapor.q(st)], ['rapor.dasbor', Rapor.q(st)]]);
+        }).then(function (r) {
+          delete st.draf; Router.muatUlang();
+          return 'Nilai ' + siap.length + ' siswa diimpor' + (bermasalah + tidak ? ', ' + (bermasalah + tidak) + ' baris dilewati.' : '.');
+        });
+      } };
+    }
+  });
+}

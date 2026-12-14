@@ -851,3 +851,85 @@ body.hal-cek-kw { background: linear-gradient(160deg, #e8f3ec 0%, #f6f8f7 60%); 
 .pratinjau-kuitansi .k1, .pratinjau-kuitansi .k2 { font-size: 15px; font-weight: 700; text-transform: uppercase; line-height: 1.25; }
 .pratinjau-kuitansi .k3 { font-style: italic; }
 .pratinjau-kop .k3 u, .pratinjau-kuitansi .k3 u { color: #1d4ed8; }
+
+/* ===================== v2.5 ===================== */
+/* Dasbor: angka KPI tidak boleh keluar kartu */
+.kpi > .kpi-isi, .kpi > div:last-child { min-width: 0; flex: 1; }
+.kpi b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi b.kpi-uang { font-size: 25px; }
+.kpi .kpi-penuh { display: block; font-weight: 600; color: var(--teks-2); }
+.kpi.pahlawan .kpi-penuh { color: rgba(255, 255, 255, .9); }
+
+/* Peminjaman perpustakaan */
+.pinjam-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; margin-top: 4px; }
+.pinjam-kiri { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.langkah-pinjam { display: flex; flex-direction: column; gap: 14px; }
+.lp-kepala { display: flex; gap: 12px; align-items: center; }
+.lp-kepala h3 { margin: 0; font-size: 17px; }
+.lp-kepala small { color: var(--teks-2); font-size: 12.5px; }
+.lp-no { width: 32px; height: 32px; border-radius: 10px; background: var(--biru-muda); color: var(--biru); font-weight: 800; display: grid; place-items: center; flex: none; }
+.cari.lebar { min-width: 0; width: 100%; }
+.cari.lebar input { min-height: 42px; }
+.langkah-pinjam .hasil-cari { margin: -4px 0 0; }
+.anggota-terpilih { display: flex; gap: 14px; align-items: center; padding: 14px; border-radius: 14px; background: #f6faf7; border: 1px solid #d5eadc; }
+.anggota-terpilih .avatar { width: 46px; height: 46px; font-size: 19px; }
+.at-isi { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+.at-isi b { font-size: 15px; } .at-isi small { color: var(--teks-2); }
+.daftar-buku-pinjam { display: grid; gap: 8px; }
+.buku-pinjam { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--garis); border-radius: 12px; background: #fff; }
+.bp-no { width: 26px; height: 26px; border-radius: 8px; background: #f1f5f9; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--teks-2); flex: none; }
+.bp-isi { flex: 1; min-width: 0; } .bp-isi b { display: block; } .bp-isi small { color: var(--teks-2); }
+.kosong-mini { display: flex; gap: 10px; align-items: center; padding: 14px; border: 1px dashed #cbd5e1; border-radius: 12px; color: var(--redup); font-size: 13px; }
+.kosong-mini .ik { width: 18px; height: 18px; }
+.ringkas-pinjam { display: flex; flex-direction: column; gap: 4px; }
+.ringkas-pinjam .kartu-kepala { margin-bottom: 6px; }
+.rp-baris { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px dashed var(--garis); font-size: 13.5px; }
+.rp-baris > span:first-child { color: var(--teks-2); }
+.rp-baris b { text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-input { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.rp-input input { width: 72px; min-height: 34px; text-align: center; padding: 4px 6px; }
+.ringkas-pinjam .pita-peringatan { margin: 10px 0 0; }
+.ringkas-pinjam [data-pinjamkan] { margin-top: 16px; box-shadow: none; }
+@media (max-width: 1100px) { .pinjam-grid { grid-template-columns: 1fr; } }
+
+/* Loket: dispensasi */
+.ks-disp { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; position: relative; z-index: 1; }
+.ks-disp span { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; background: rgba(255, 255, 255, .16); border-radius: 8px; padding: 4px 8px; align-self: flex-start; }
+.ks-disp .ik { width: 14px; height: 14px; }
+.l-bebas { background: #0f766e; }
+.tile-bulan.bebas { background: #ccfbf1; border-color: #99e6d8; color: #0f766e; }
+.tile-bulan.potong .tb-nom s, .baris-sekali s { opacity: .6; font-weight: 400; }
+
+/* Dispensasi & Beasiswa */
+.chip-daftar.rapat { margin: 0; gap: 4px; }
+.chip-daftar.rapat .chip { cursor: default; padding: 2px 8px; font-size: 12px; }
+.chip-daftar.rapat .chip:hover { background: #f1f5f9; color: inherit; }
+.kotak-cari.dlm-form { display: flex; align-items: center; gap: 8px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 0 10px; background: #fff; }
+.kotak-cari.dlm-form input { border: 0; box-shadow: none !important; padding-left: 0; }
+.cek-tagihan { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin-top: 6px; }
+.cek-kartu { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--garis); border-radius: 12px; cursor: pointer; background: #fff; }
+.cek-kartu:has(input:checked) { border-color: #86c9a0; background: #f0faf3; }
+.cek-kartu input { margin-top: 3px; } .cek-kartu b { display: block; font-size: 13.5px; } .cek-kartu small { color: var(--teks-2); font-size: 12px; }
+.pratinjau-pot { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; background: #f8fafc; font-size: 13px; }
+.pratinjau-pot div { display: flex; justify-content: space-between; gap: 10px; }
+.pratinjau-pot s { color: var(--redup); }
+.pita-peringatan.dalam.merah { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
+.pita-peringatan.dalam.hijau { background: #f0fdf4; color: #166534; border-color: #bbf7d0; }
+.pita-peringatan.dalam { align-items: flex-start; }
+.pita-peringatan .cek { display: flex; gap: 8px; margin-top: 8px; font-weight: 600; }
+.grid-kriteria { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
+.kartu-kriteria { display: flex; flex-direction: column; gap: 6px; }
+.kartu-kriteria.nonaktif { opacity: .6; }
+.kartu-kriteria h3 { margin: 6px 0 0; font-size: 16px; }
+.kartu-kriteria p { margin: 4px 0 0; font-size: 13px; color: var(--teks-2); }
+.kk-atas { display: flex; justify-content: space-between; align-items: center; }
+.kk-pot { font-size: 22px; font-weight: 800; color: var(--biru); }
+.kk-bawah { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 10px; border-top: 1px dashed var(--garis); }
+/* Impor nilai */
+.pratinjau-nilai .tabel th, .pratinjau-nilai .tabel td { padding: 6px 8px; font-size: 12.5px; }
+.tabel tr.baris-salah td { background: #fff7ed; }
+.form-grid > .penuh { grid-column: 1 / -1; }
+.form-grid > #info-kel:empty, .form-grid > #pratinjau-pot:empty { display: none; }
+.pita-peringatan .cek input, .cek-kartu input { width: auto; min-height: 0; flex: none; }
+.kol-siswa { min-width: 200px; } .kol-kriteria { min-width: 150px; }
+.form-grid + .form-grid { margin-top: 12px; } .kol-sk { min-width: 210px; }
